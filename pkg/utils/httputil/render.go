@@ -127,6 +127,7 @@ var (
 // displayedErrorDetails prints details to the client
 var displayedErrorDetails = []APIError{
 	ErrAPIResourceInvalid,
+	ErrAPIResourceDuplicate,
 }
 
 // OK returns a HTTP status 200 with an empty body

@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
@@ -244,7 +245,7 @@ func PostRule(w http.ResponseWriter, r *http.Request) {
 	}
 	if exists {
 		zap.L().Info("Rule name already exists", zap.String("Rule.Name", newRule.Name))
-		httputil.Error(w, r, httputil.ErrAPIResourceDuplicate, err)
+		httputil.Error(w, r, httputil.ErrAPIResourceDuplicate, fmt.Errorf("a rule named %q already exists", newRule.Name))
 		return
 	}
 
