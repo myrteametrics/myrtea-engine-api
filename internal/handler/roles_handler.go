@@ -121,6 +121,7 @@ func ValidateRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	newRole.Normalize()
 	if ok, err := newRole.IsValid(); !ok {
 		zap.L().Warn("Role is not valid", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
@@ -161,6 +162,7 @@ func PostRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	newRole.Normalize()
 	if ok, err := newRole.IsValid(); !ok {
 		zap.L().Warn("Role is not valid", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
@@ -230,6 +232,7 @@ func PutRole(w http.ResponseWriter, r *http.Request) {
 	}
 	newRole.ID = roleID
 
+	newRole.Normalize()
 	if ok, err := newRole.IsValid(); !ok {
 		zap.L().Warn("Role is not valid", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
