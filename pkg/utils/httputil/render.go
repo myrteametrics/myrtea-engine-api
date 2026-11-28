@@ -2,15 +2,16 @@ package httputil
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/dbutils"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
 )
@@ -24,11 +25,19 @@ type APIError struct {
 	Code      int    `json:"code"`
 	Message   string `json:"message"`
 	Details   string `json:"details,omitempty"`
+	// Key is a stable identifier of the business error (see the apierrors package), which a client can translate
+	// with Params instead of displaying Details. It comes from the keyed error given to Error, or else from the
+	// default key of the APIError.
+	Key    string           `json:"key,omitempty"`
+	Params apierrors.Params `json:"params,omitempty"`
 }
+
+// missingFieldMessage matches the plain error of a missing mandatory field, ie. "missing Name" or "Missing Model"
+var missingFieldMessage = regexp.MustCompile(`^[Mm]issing ([A-Za-z][A-Za-z.]*)$`)
 
 var (
 	// ErrAPIDecodeJSONBody must be used when a JSON decoding error occurs (mainly for `json.NewDecoder(r.Body).Decode(&myObject)`)
-	ErrAPIDecodeJSONBody = APIError{Status: http.StatusBadRequest, ErrType: "ParsingError", Code: 1000, Message: `Failed to parse the JSON body provided in the request`}
+	ErrAPIDecodeJSONBody = APIError{Status: http.StatusBadRequest, ErrType: "ParsingError", Code: 1000, Message: `Failed to parse the JSON body provided in the request`, Key: apierrors.KeyRequestInvalidJSON}
 	// ErrAPIEncodeJSONBody must be used when a JSON encoding error occurs (mainly for `json.NewEncoder(w).Encode(myObject)`)
 	ErrAPIEncodeJSONBody = APIError{Status: http.StatusBadRequest, ErrType: "ParsingError", Code: 1001, Message: `Failed to encode the JSON response`}
 	// ErrAPIParsingInteger must be used when an int parsing error occurs (mainly for query parameters parsing)
@@ -93,7 +102,7 @@ var (
 	// This is a specific case when the least details are added for security reason
 	ErrAPISecurityMissingContext = APIError{Status: http.StatusUnauthorized, ErrType: "SecurityError", Code: 6000, Message: `Security error. Please contact an administrator`}
 	// ErrAPISecurityNoPermissions must be used when the user is properly authenticated but doesn't have the required rights to access the resource
-	ErrAPISecurityNoPermissions = APIError{Status: http.StatusForbidden, ErrType: "SecurityError", Code: 6001, Message: `Security error. Please contact an administrator`}
+	ErrAPISecurityNoPermissions = APIError{Status: http.StatusForbidden, ErrType: "SecurityError", Code: 6001, Message: `Security error. Please contact an administrator`, Key: apierrors.KeySecurityForbidden}
 
 	// ErrAPIPartialSuccess must be used when some requests succeeded, and others failed.
 	// This error is used to indicate that the processing of a batch of requests has
@@ -158,14 +167,27 @@ func JSON(w http.ResponseWriter, r *http.Request, data interface{}) {
 // In case the API is configured with HTTP_SERVER_API_ENABLE_VERBOSE_ERROR = true, the detailed errors will also be sent in the JSON response
 // An internal error caused by a unique violation in the database (ie. a resource name already used) or by a value
 // longer than its column is returned as an invalid resource error explaining the problem.
+// When err carries a keyed error (see the apierrors package), its key and parameters are always sent, whatever the
+// verbosity, so that the client can translate the error.
 func Error(w http.ResponseWriter, r *http.Request, apiError APIError, err error) {
 	if apiError.Status == http.StatusInternalServerError {
-		if message, ok := dbutils.UniqueViolationMessage(err); ok {
+		if keyedErr, ok := dbutils.UniqueViolationError(err); ok {
 			apiError = ErrAPIResourceInvalid
-			err = errors.New(message)
-		} else if message, ok := dbutils.StringTooLongMessage(err); ok {
+			err = keyedErr
+		} else if keyedErr, ok := dbutils.StringTooLongError(err); ok {
 			apiError = ErrAPIResourceInvalid
-			err = errors.New(message)
+			err = keyedErr
+		}
+	}
+
+	if keyedErr, ok := apierrors.From(err); ok {
+		apiError.Key = keyedErr.Key
+		apiError.Params = keyedErr.Params
+	} else if err != nil && apiError.Key == "" && apiError.Code == ErrAPIResourceInvalid.Code {
+		// the validations of the SDK (models, facts...) return plain errors, ie. "missing Name" or "Missing Model"
+		if matches := missingFieldMessage.FindStringSubmatch(err.Error()); matches != nil {
+			apiError.Key = apierrors.KeyValidationMissingField
+			apiError.Params = apierrors.Params{"field": matches[1]}
 		}
 	}
 
