@@ -105,16 +105,32 @@ func (r *PostgresRepository) UpdateWithPassword(user UserWithPassword) error {
 	return dbutils.CheckRowAffected(result, 1)
 }
 
-// Delete deletes an User in the repository
+// Delete deletes an User in the repository, along with its links to its roles and its issue detection feedbacks
 func (r *PostgresRepository) Delete(uuid uuid.UUID) error {
-	result, err := r.newStatement().
+	tx, err := r.conn.Begin()
+	if err != nil {
+		return err
+	}
+	for _, linkTable := range []string{"users_roles_v4", "issue_detection_feedback_v3"} {
+		_, err = r.newTransactionStatement(tx).Delete(linkTable).Where("user_id = ?", uuid).Exec()
+		if err != nil {
+			tx.Rollback()
+			return err
+		}
+	}
+	result, err := r.newTransactionStatement(tx).
 		Delete(table).
 		Where("id = ?", uuid).
 		Exec()
 	if err != nil {
+		tx.Rollback()
 		return err
 	}
-	return dbutils.CheckRowAffected(result, 1)
+	if err := dbutils.CheckRowAffected(result, 1); err != nil {
+		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
 }
 
 // GetAll returns all Users in the repository

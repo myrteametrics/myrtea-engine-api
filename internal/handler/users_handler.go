@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sort"
 
+	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/dbutils"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/users"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
@@ -312,7 +313,18 @@ func DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if userCtx.ID == userID {
+		zap.L().Warn("A user cannot delete itself", zap.String("uuid", userID.String()))
+		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, errors.New("you cannot delete your own user"))
+		return
+	}
+
 	err = users.R().Delete(userID)
+	if errors.Is(err, dbutils.ErrNoRowDeleted) {
+		zap.L().Warn("User not found", zap.String("uuid", userID.String()))
+		httputil.Error(w, r, httputil.ErrAPIDBResourceNotFound, err)
+		return
+	}
 	if err != nil {
 		zap.L().Error("Cannot delete user", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIDBDeleteFailed, err)
