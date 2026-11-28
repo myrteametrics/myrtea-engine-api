@@ -3,7 +3,6 @@ package handler
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"sort"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/roles"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/users"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
 
 	"github.com/go-chi/chi/v5"
@@ -395,7 +395,7 @@ func DeleteUser(w http.ResponseWriter, r *http.Request) {
 
 	if userCtx.ID == userID {
 		zap.L().Warn("A user cannot delete itself", zap.String("uuid", userID.String()))
-		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, errors.New("you cannot delete your own user"))
+		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, apierrors.New(apierrors.KeyUserCannotDeleteSelf, nil, "you cannot delete your own user"))
 		return
 	}
 
@@ -533,7 +533,7 @@ func checkRolesExist(roleUUIDs []uuid.UUID) (httputil.APIError, error) {
 		}
 		if !found {
 			zap.L().Warn("Role not found", zap.String("uuid", roleUUID.String()))
-			return httputil.ErrAPIResourceInvalid, fmt.Errorf("role %s does not exist", roleUUID)
+			return httputil.ErrAPIResourceInvalid, apierrors.Errorf(apierrors.KeyRoleNotFound, apierrors.Params{"id": roleUUID.String()}, "role %s does not exist", roleUUID)
 		}
 	}
 	return httputil.APIError{}, nil

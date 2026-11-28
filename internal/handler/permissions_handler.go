@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/dbutils"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
 
 	"github.com/google/uuid"
@@ -291,7 +292,7 @@ func DeletePermission(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if dbutils.ForeignKeyViolation(err) != nil {
 			zap.L().Warn("Cannot delete permission still in use", zap.Error(err))
-			httputil.Error(w, r, httputil.ErrAPIResourceInvalid, errors.New("permission is still attached to at least one role, remove it from these roles first"))
+			httputil.Error(w, r, httputil.ErrAPIResourceInvalid, apierrors.New(apierrors.KeyPermissionInUseByRole, nil, "permission is still attached to at least one role, remove it from these roles first"))
 			return
 		}
 		zap.L().Error("Cannot delete permission", zap.Error(err))

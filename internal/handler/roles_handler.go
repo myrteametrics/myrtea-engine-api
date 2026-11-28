@@ -10,6 +10,7 @@ import (
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/dbutils"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	roles2 "github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/roles"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
 
 	"github.com/google/uuid"
@@ -310,11 +311,11 @@ func DeleteRole(w http.ResponseWriter, r *http.Request) {
 func roleInUseError(table string) error {
 	switch table {
 	case "users_roles_v4":
-		return errors.New("role is still assigned to at least one user, remove it from these users first")
+		return apierrors.New(apierrors.KeyRoleInUseByUser, nil, "role is still assigned to at least one user, remove it from these users first")
 	case "api_keys_v1":
-		return errors.New("role is still used by at least one API key, delete these API keys first")
+		return apierrors.New(apierrors.KeyRoleInUseByAPIKey, nil, "role is still used by at least one API key, delete these API keys first")
 	default:
-		return errors.New("role is still used by other resources")
+		return apierrors.New(apierrors.KeyRoleInUse, nil, "role is still used by other resources")
 	}
 }
 

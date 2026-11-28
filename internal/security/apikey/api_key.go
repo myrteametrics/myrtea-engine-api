@@ -53,7 +53,7 @@ func (key *APIKey) IsValid() error {
 
 	if key.ExpiresAt != nil {
 		if key.ExpiresAt.Before(time.Now()) {
-			return errors.New("expiration date must be in the future")
+			return apierrors.New(apierrors.KeyAPIKeyExpirationInPast, nil, "expiration date must be in the future")
 		}
 	}
 
