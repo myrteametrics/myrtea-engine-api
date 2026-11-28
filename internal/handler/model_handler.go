@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/dbutils"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/fact"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
 
@@ -304,7 +306,7 @@ func PutModel(w http.ResponseWriter, r *http.Request) {
 //	@Id				DeleteModel
 //
 //	@Summary		Delete a model definition
-//	@Description	Delete a model definition
+//	@Description	Delete a model definition (refused while facts are using the model)
 //	@Tags			Models
 //	@Produce		json
 //	@Param			id	path	int	true	"Model ID"
@@ -328,6 +330,27 @@ func DeleteModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	modelToDelete, found, err := model.R().Get(idModel)
+	if err != nil {
+		zap.L().Error("Get Model by ID", zap.Int64("modelID", idModel), zap.Error(err))
+		httputil.Error(w, r, httputil.ErrAPIDBSelectFailed, err)
+		return
+	}
+	if found {
+		factNames, err := getFactNamesUsingModel(modelToDelete.Name)
+		if err != nil {
+			zap.L().Error("Cannot get the facts using the model", zap.Int64("modelID", idModel), zap.Error(err))
+			httputil.Error(w, r, httputil.ErrAPIDBSelectFailed, err)
+			return
+		}
+		if len(factNames) > 0 {
+			zap.L().Warn("Cannot delete a model used by facts", zap.Int64("modelID", idModel), zap.Strings("facts", factNames))
+			httputil.Error(w, r, httputil.ErrAPIResourceInvalid,
+				fmt.Errorf("model is used by %d fact(s), delete these facts or change their model first: %s", len(factNames), strings.Join(factNames, ", ")))
+			return
+		}
+	}
+
 	err = model.R().Delete(idModel)
 	if err != nil {
 		zap.L().Error("Error while deleting the Model:", zap.String("Model ID:", id), zap.Error(err))
@@ -336,6 +359,22 @@ func DeleteModel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	//render.OK(w, r)
+}
+
+// getFactNamesUsingModel returns the sorted names of the facts referencing the model (facts reference their model by name)
+func getFactNamesUsingModel(modelName string) ([]string, error) {
+	facts, err := fact.R().GetAll()
+	if err != nil {
+		return nil, err
+	}
+	factNames := make([]string, 0)
+	for _, f := range facts {
+		if f.Model == modelName {
+			factNames = append(factNames, f.Name)
+		}
+	}
+	sort.Strings(factNames)
+	return factNames, nil
 }
 
 // UpdateModelTemplate godoc
