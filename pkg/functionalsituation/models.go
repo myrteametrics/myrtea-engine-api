@@ -2,7 +2,6 @@ package functionalsituation
 
 import (
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/situation"
@@ -142,7 +141,7 @@ func ValidateParameters(parameters map[string]interface{}) (bool, error) {
 
 		_, err := expression.Process(expression.LangEval, strValue, map[string]interface{}{})
 		if err != nil {
-			return false, fmt.Errorf("parameters: the value of the key %s could not be evaluated: %s", key, err.Error())
+			return false, apierrors.Errorf(apierrors.KeyValidationExpressionNotEvaluable, apierrors.Params{"key": key}, "parameters: the value of the key %s could not be evaluated: %w", key, err)
 		}
 	}
 	return true, nil

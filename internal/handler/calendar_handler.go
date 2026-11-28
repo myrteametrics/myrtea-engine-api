@@ -7,8 +7,10 @@ import (
 	"sort"
 	"strconv"
 
+	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/dbutils"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/calendar"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
 
 	"github.com/go-chi/chi/v5"
@@ -318,7 +320,7 @@ func PutCalendar(w http.ResponseWriter, r *http.Request) {
 //	@Id				DeleteCalendar
 //
 //	@Summary		Delete calendar
-//	@Description	Delete calendar
+//	@Description	Delete calendar (refused while the calendar is part of a union, contains one, or is used by a situation, a template instance or a rule)
 //	@Tags			Calendars
 //	@Produce		json
 //	@Param			id	path	int	true	"Calendar ID"
@@ -345,10 +347,35 @@ func DeleteCalendar(w http.ResponseWriter, r *http.Request) {
 
 	err = calendar.R().Delete(idCalendar)
 	if err != nil {
+		if pqErr := dbutils.ForeignKeyViolation(err); pqErr != nil {
+			zap.L().Warn("Cannot delete calendar still in use", zap.String("ID", id), zap.String("table", pqErr.Table), zap.Error(err))
+			httputil.Error(w, r, httputil.ErrAPIResourceInvalid, calendarInUseError(pqErr.Table))
+			return
+		}
 		zap.L().Error("Delete calendar", zap.String("ID", id), zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIDBDeleteFailed, err)
 		return
 	}
 
 	httputil.OK(w, r)
+}
+
+// calendarInUseError returns the error explaining why a calendar cannot be deleted, from the table still referencing it
+func calendarInUseError(table string) error {
+	switch table {
+	case "calendar_union_v1":
+		return apierrors.New(apierrors.KeyCalendarInUnion, nil,
+			"calendar is part of a union of calendars or contains one, remove it from this union first")
+	case "situation_definition_v1":
+		return apierrors.New(apierrors.KeyCalendarUsedBySituation, nil,
+			"calendar is used by at least one situation, change the calendar of these situations first")
+	case "situation_template_instances_v1":
+		return apierrors.New(apierrors.KeyCalendarUsedByTemplateInstance, nil,
+			"calendar is used by at least one situation instance, change the calendar of these instances first")
+	case "rules_v1":
+		return apierrors.New(apierrors.KeyCalendarUsedByRule, nil,
+			"calendar is used by at least one rule, change the calendar of these rules first")
+	default:
+		return apierrors.New(apierrors.KeyCalendarInUse, nil, "calendar is still used by other resources")
+	}
 }

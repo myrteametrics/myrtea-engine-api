@@ -3,7 +3,39 @@ package situation
 import (
 	"strings"
 	"testing"
+
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 )
+
+func TestSituationIsValidKeys(t *testing.T) {
+	cases := []struct {
+		name      string
+		situation Situation
+		key       string
+		params    apierrors.Params
+	}{
+		{"missing facts", Situation{Name: "s"}, apierrors.KeyValidationMissingField, apierrors.Params{"field": "Facts"}},
+		{"parameter not evaluable", Situation{Name: "s", Facts: []int64{1}, Parameters: map[string]interface{}{"status": "delivered"}},
+			apierrors.KeyValidationExpressionNotEvaluable, apierrors.Params{"key": "status"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := c.situation.IsValid()
+			keyed, ok := apierrors.From(err)
+			if !ok {
+				t.Fatalf("IsValid() error %v has no key", err)
+			}
+			if keyed.Key != c.key || len(keyed.Params) != len(c.params) {
+				t.Fatalf("IsValid() key = %q, params %v; want %q, params %v", keyed.Key, keyed.Params, c.key, c.params)
+			}
+			for name, value := range c.params {
+				if keyed.Params[name] != value {
+					t.Errorf("IsValid() param %s = %v, want %v", name, keyed.Params[name], value)
+				}
+			}
+		})
+	}
+}
 
 func TestSituationIsValidNameLength(t *testing.T) {
 	s := Situation{Name: strings.Repeat("é", NameMaxLength), Facts: []int64{1}}

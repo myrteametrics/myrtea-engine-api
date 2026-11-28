@@ -11,6 +11,7 @@ import (
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/fact"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
 
 	"github.com/go-chi/chi/v5"
@@ -160,6 +161,7 @@ func ValidateModel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if ok, err := newModel.IsValid(); !ok {
+		err = modelValidationError(err)
 		zap.L().Error("Model is invalid", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
 		return
@@ -205,6 +207,7 @@ func PostModel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if ok, err := newModel.IsValid(); !ok {
+		err = modelValidationError(err)
 		zap.L().Error("Model is invalid", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
 		return
@@ -279,6 +282,7 @@ func PutModel(w http.ResponseWriter, r *http.Request) {
 	newModel.ID = idModel
 
 	if ok, err := newModel.IsValid(); !ok {
+		err = modelValidationError(err)
 		zap.L().Error("Model is invalid", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
 		return
@@ -356,7 +360,8 @@ func DeleteModel(w http.ResponseWriter, r *http.Request) {
 		if len(factNames) > 0 {
 			zap.L().Warn("Cannot delete a model used by facts", zap.Int64("modelID", idModel), zap.Strings("facts", factNames))
 			httputil.Error(w, r, httputil.ErrAPIResourceInvalid,
-				fmt.Errorf("model is used by %d fact(s), delete these facts or change their model first: %s", len(factNames), strings.Join(factNames, ", ")))
+				apierrors.Errorf(apierrors.KeyModelInUseByFacts, apierrors.Params{"count": len(factNames), "facts": factNames},
+					"model is used by %d fact(s), delete these facts or change their model first: %s", len(factNames), strings.Join(factNames, ", ")))
 			return
 		}
 	}
@@ -369,6 +374,15 @@ func DeleteModel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	//render.OK(w, r)
+}
+
+// modelValidationError gives a key to the validation errors of the SDK models which have none
+// (the missing fields are keyed by httputil.Error)
+func modelValidationError(err error) error {
+	if err != nil && err.Error() == "name must be lower case" {
+		return apierrors.New(apierrors.KeyModelNameNotLowercase, nil, err.Error())
+	}
+	return err
 }
 
 // getFactNamesUsingModel returns the sorted names of the facts referencing the model (facts reference their model by name)

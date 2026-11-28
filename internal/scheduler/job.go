@@ -2,7 +2,7 @@ package scheduler
 
 import (
 	"encoding/json"
-	"errors"
+	"fmt"
 	"strconv"
 	"unicode/utf8"
 
@@ -50,19 +50,19 @@ func (schedule *InternalSchedule) IsValid() (bool, error) {
 		return false, apierrors.Missing("CronExpr")
 	}
 	if _, err := cronParser.Parse(schedule.CronExpr); err != nil {
-		return false, errors.New("invalid CronExpr" + err.Error())
+		return false, apierrors.Errorf(apierrors.KeyScheduleInvalidCron, apierrors.Params{"expression": schedule.CronExpr}, "invalid CronExpr%w", err)
 	}
 	if schedule.JobType == "" {
 		return false, apierrors.Missing("JobType")
 	}
 	if _, ok := jobTypes[schedule.JobType]; !ok {
-		return false, errors.New("invalid JobType")
+		return false, apierrors.New(apierrors.KeyScheduleInvalidJobType, apierrors.Params{"jobType": schedule.JobType}, "invalid JobType")
 	}
 	if schedule.Job == nil {
-		return false, apierrors.Missing("Name")
+		return false, apierrors.Missing("Job")
 	}
 	if ok, err := schedule.Job.IsValid(); !ok {
-		return false, errors.New("job is invalid:" + err.Error())
+		return false, fmt.Errorf("job is invalid:%w", err)
 	}
 	return true, nil
 }

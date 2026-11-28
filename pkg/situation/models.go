@@ -2,7 +2,6 @@ package situation
 
 import (
 	"encoding/json"
-	"fmt"
 	"unicode/utf8"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
@@ -59,7 +58,7 @@ func (s Situation) IsValid() (bool, error) {
 	for key, value := range s.Parameters {
 		_, err := expression.Process(expression.LangEval, value.(string), map[string]interface{}{})
 		if err != nil {
-			return false, fmt.Errorf("parameters: the value of the key %s could not be evaluated: %s", key, err.Error())
+			return false, apierrors.Errorf(apierrors.KeyValidationExpressionNotEvaluable, apierrors.Params{"key": key}, "parameters: the value of the key %s could not be evaluated: %w", key, err)
 		}
 	}
 
@@ -118,7 +117,7 @@ func (s TemplateInstance) IsValid() (bool, error) {
 	for key, value := range s.Parameters {
 		_, err := expression.Process(expression.LangEval, value.(string), map[string]interface{}{})
 		if err != nil {
-			return false, fmt.Errorf("parameters: the value of the key %s could not be evaluated: %s", key, err.Error())
+			return false, apierrors.Errorf(apierrors.KeyValidationExpressionNotEvaluable, apierrors.Params{"key": key}, "parameters: the value of the key %s could not be evaluated: %w", key, err)
 		}
 	}
 

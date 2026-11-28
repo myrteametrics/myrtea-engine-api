@@ -2,7 +2,6 @@ package rule
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 	"unicode/utf8"
 
@@ -71,7 +70,7 @@ func (r *Rule) IsValid() (bool, error) {
 					// we check if the template is valid
 					err = emailutils.VerifyMessageBody(template)
 					if err != nil {
-						return false, fmt.Errorf("invalid bodyTemplate in case '%s': %w", c.Name, err)
+						return false, apierrors.Errorf(apierrors.KeyRuleInvalidBodyTemplate, apierrors.Params{"case": c.Name}, "invalid bodyTemplate in case '%s': %w", c.Name, err)
 					}
 				}
 			}

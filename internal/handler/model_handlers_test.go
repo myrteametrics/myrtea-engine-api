@@ -263,7 +263,7 @@ func TestDeleteModelUsedByFacts(t *testing.T) {
 		t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
 	}
 
-	expected := `{"requestID":"","status":400,"type":"ResourceError","code":2001,"message":"Provided resource definition can be parsed, but is invalid","details":"model is used by 2 fact(s), delete these facts or change their model first: fact_a, fact_b"}` + "\n"
+	expected := `{"requestID":"","status":400,"type":"ResourceError","code":2001,"message":"Provided resource definition can be parsed, but is invalid","details":"model is used by 2 fact(s), delete these facts or change their model first: fact_a, fact_b","key":"model.in_use_by_facts","params":{"count":2,"facts":["fact_a","fact_b"]}}` + "\n"
 	if rr.Body.String() != expected {
 		t.Errorf("handler returned unexpected body: got %v want %v", rr.Body.String(), expected)
 	}
