@@ -67,8 +67,6 @@ const (
 	KeyCalendarUsedByRule = "calendar.used_by_rule"
 	// KeyCalendarInUse : a calendar cannot be deleted while other resources use it
 	KeyCalendarInUse = "calendar.in_use"
-	// KeyTagInvalidName : the name of a tag exceeds its maximum number of characters. Params: max
-	KeyTagInvalidName = "tag.invalid_name"
 	// KeyElasticConfigDefaultExists : another Elasticsearch configuration is already the default one
 	KeyElasticConfigDefaultExists = "elastic_config.default_exists"
 	// KeyFolderMaxDepth : a folder cannot be created deeper than the maximum depth. Params: max

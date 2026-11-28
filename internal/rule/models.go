@@ -2,12 +2,12 @@ package rule
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/emailutils"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-sdk/v5/expression"
 	"github.com/myrteametrics/myrtea-sdk/v5/ruleeng"
 	"go.uber.org/zap"
@@ -33,16 +33,16 @@ const NameMaxLength = 100
 // IsValid checks if a rule definition is valid and has no missing mandatory fields
 func (r *Rule) IsValid() (bool, error) {
 	if r.Name == "" {
-		return false, errors.New("missing Name")
+		return false, apierrors.Missing("Name")
 	}
 	if utf8.RuneCountInString(r.Name) > NameMaxLength {
-		return false, fmt.Errorf("name must not exceed %d characters", NameMaxLength)
+		return false, apierrors.TooLong("name", NameMaxLength)
 	}
 	if r.Description == "" {
-		return false, errors.New("missing Title")
+		return false, apierrors.Missing("Title")
 	}
 	if r.Cases == nil {
-		return false, errors.New("missing Cases")
+		return false, apierrors.Missing("Cases")
 	}
 
 	if valid, err := r.DefaultRule.IsValid(); !valid {

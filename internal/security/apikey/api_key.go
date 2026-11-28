@@ -2,11 +2,11 @@ package apikey
 
 import (
 	"errors"
-	"fmt"
 	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	sdksecurity "github.com/myrteametrics/myrtea-sdk/v5/security"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -32,23 +32,23 @@ type APIKey struct {
 
 func (key *APIKey) IsValid() error {
 	if key.Name == "" {
-		return errors.New("missing Name")
+		return apierrors.Missing("Name")
 	}
 
 	if len(key.Name) < 3 {
-		return errors.New("name is too short (less than 3 characters)")
+		return apierrors.TooShort("name", 3)
 	}
 
 	if utf8.RuneCountInString(key.Name) > NameMaxLength {
-		return fmt.Errorf("name must not exceed %d characters", NameMaxLength)
+		return apierrors.TooLong("name", NameMaxLength)
 	}
 
 	if key.RoleID == uuid.Nil {
-		return errors.New("missing RoleID")
+		return apierrors.Missing("RoleID")
 	}
 
 	if key.CreatedBy == "" {
-		return errors.New("missing CreatedBy")
+		return apierrors.Missing("CreatedBy")
 	}
 
 	if key.ExpiresAt != nil {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/fact"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/users"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils"
@@ -391,7 +392,7 @@ const nameMaxLength = 100
 // checkNameLength checks that a model or fact name does not exceed nameMaxLength characters
 func checkNameLength(name string) error {
 	if utf8.RuneCountInString(name) > nameMaxLength {
-		return fmt.Errorf("name must not exceed %d characters", nameMaxLength)
+		return apierrors.TooLong("name", nameMaxLength)
 	}
 	return nil
 }

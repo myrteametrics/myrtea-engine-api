@@ -1,12 +1,11 @@
 package roles
 
 import (
-	"errors"
-	"fmt"
 	"strings"
 	"unicode/utf8"
 
 	uuid "github.com/google/uuid"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 )
 
 type Role struct {
@@ -34,13 +33,13 @@ func (role *Role) Normalize() {
 // * HomePage must not exceed HomePageMaxLength characters
 func (role Role) IsValid() (bool, error) {
 	if strings.TrimSpace(role.Name) == "" {
-		return false, errors.New("missing Name")
+		return false, apierrors.Missing("Name")
 	}
 	if utf8.RuneCountInString(role.Name) > NameMaxLength {
-		return false, fmt.Errorf("name must not exceed %d characters", NameMaxLength)
+		return false, apierrors.TooLong("name", NameMaxLength)
 	}
 	if role.HomePage != nil && utf8.RuneCountInString(*role.HomePage) > HomePageMaxLength {
-		return false, fmt.Errorf("homePage must not exceed %d characters", HomePageMaxLength)
+		return false, apierrors.TooLong("homePage", HomePageMaxLength)
 	}
 	return true, nil
 }

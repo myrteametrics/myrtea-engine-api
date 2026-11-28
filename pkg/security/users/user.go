@@ -1,14 +1,13 @@
 package users
 
 import (
-	"errors"
-	"fmt"
 	"strconv"
 	"time"
 	"unicode/utf8"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/roles"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 
 	"github.com/google/uuid"
 )
@@ -35,13 +34,13 @@ const FieldMaxLength = 100
 // * Login, LastName, FirstName, Email and Phone must not exceed FieldMaxLength characters
 func (user *User) IsValid() (bool, error) {
 	if user.Login == "" {
-		return false, errors.New("missing Login")
+		return false, apierrors.Missing("Login")
 	}
 	if len(user.Login) < 3 {
-		return false, errors.New("login is too short (less than 3 charaters)")
+		return false, apierrors.TooShort("login", 3)
 	}
 	if user.LastName == "" {
-		return false, errors.New("missing Lastname")
+		return false, apierrors.Missing("Lastname")
 	}
 	for _, field := range []struct{ name, value string }{
 		{"login", user.Login},
@@ -51,7 +50,7 @@ func (user *User) IsValid() (bool, error) {
 		{"phone", user.Phone},
 	} {
 		if utf8.RuneCountInString(field.value) > FieldMaxLength {
-			return false, fmt.Errorf("%s must not exceed %d characters", field.name, FieldMaxLength)
+			return false, apierrors.TooLong(field.name, FieldMaxLength)
 		}
 	}
 	return true, nil
@@ -73,10 +72,10 @@ func (user *UserWithPassword) IsValid() (bool, error) {
 		return false, err
 	}
 	if user.Password == "" {
-		return false, errors.New("missing Password")
+		return false, apierrors.Missing("Password")
 	}
 	if len(user.Password) < 6 {
-		return false, errors.New("password is too short (less than 6 characters)")
+		return false, apierrors.TooShort("password", 6)
 	}
 	return true, nil
 }

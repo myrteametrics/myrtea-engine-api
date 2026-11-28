@@ -4,9 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 	"unicode/utf8"
+
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 )
 
 // Action object that represents the actions to be taken for an Issue
@@ -37,10 +38,10 @@ const (
 // checkNameAndDescriptionLength checks the length of the name and description of an action or root cause
 func checkNameAndDescriptionLength(name string, description string) (bool, error) {
 	if utf8.RuneCountInString(name) > NameMaxLength {
-		return false, fmt.Errorf("name must not exceed %d characters", NameMaxLength)
+		return false, apierrors.TooLong("name", NameMaxLength)
 	}
 	if utf8.RuneCountInString(description) > DescriptionMaxLength {
-		return false, fmt.Errorf("description must not exceed %d characters", DescriptionMaxLength)
+		return false, apierrors.TooLong("description", DescriptionMaxLength)
 	}
 	return true, nil
 }
@@ -48,7 +49,7 @@ func checkNameAndDescriptionLength(name string, description string) (bool, error
 // IsValid checks if an action definition is valid and has no missing mandatory fields
 func (action *Action) IsValid() (bool, error) {
 	if action.Name == "" {
-		return false, errors.New("missing Name")
+		return false, apierrors.Missing("Name")
 	}
 	if ok, err := checkNameAndDescriptionLength(action.Name, action.Description); !ok {
 		return false, err
@@ -82,7 +83,7 @@ func NewRootCause(id int64, name string, description string, situationID int64, 
 // IsValid checks if a rootcause definition is valid and has no missing mandatory fields
 func (rootcause *RootCause) IsValid() (bool, error) {
 	if rootcause.Name == "" {
-		return false, errors.New("missing Name")
+		return false, apierrors.Missing("Name")
 	}
 	if ok, err := checkNameAndDescriptionLength(rootcause.Name, rootcause.Description); !ok {
 		return false, err
