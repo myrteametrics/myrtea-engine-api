@@ -2,8 +2,10 @@ package users
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/roles"
@@ -22,11 +24,15 @@ type User struct {
 	Phone     string    `json:"phone" db:"phone"`
 }
 
+// FieldMaxLength is the maximum number of characters of the login, names, email and phone of a user (varchar(100) in database)
+const FieldMaxLength = 100
+
 // IsValid checks if an user is valid and has no missing mandatory fields
 // * Login must not be empty
 // * Login must not be shorter than 3 characters
 // * Role must not be empty (or 0 value)
 // * LastName must not be empty
+// * Login, LastName, FirstName, Email and Phone must not exceed FieldMaxLength characters
 func (user *User) IsValid() (bool, error) {
 	if user.Login == "" {
 		return false, errors.New("missing Login")
@@ -36,6 +42,17 @@ func (user *User) IsValid() (bool, error) {
 	}
 	if user.LastName == "" {
 		return false, errors.New("missing Lastname")
+	}
+	for _, field := range []struct{ name, value string }{
+		{"login", user.Login},
+		{"lastName", user.LastName},
+		{"firstName", user.FirstName},
+		{"email", user.Email},
+		{"phone", user.Phone},
+	} {
+		if utf8.RuneCountInString(field.value) > FieldMaxLength {
+			return false, fmt.Errorf("%s must not exceed %d characters", field.name, FieldMaxLength)
+		}
 	}
 	return true, nil
 }

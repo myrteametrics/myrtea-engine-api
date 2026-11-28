@@ -121,11 +121,11 @@ func ValidateRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// if ok, err := newRole.IsValid(); !ok {
-	// 	zap.L().Warn("Role is not valid", zap.Error(err))
-	// 	render.Error(w, r, render.ErrAPIResourceInvalid, err)
-	// 	return
-	// }
+	if ok, err := newRole.IsValid(); !ok {
+		zap.L().Warn("Role is not valid", zap.Error(err))
+		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
+		return
+	}
 
 	httputil.JSON(w, r, newRole)
 }
@@ -161,11 +161,11 @@ func PostRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// if ok, err := newRole.IsValid(); !ok {
-	// 	zap.L().Warn("Role is not valid", zap.Error(err))
-	// 	render.Error(w, r, render.ErrAPIResourceInvalid, err)
-	// 	return
-	// }
+	if ok, err := newRole.IsValid(); !ok {
+		zap.L().Warn("Role is not valid", zap.Error(err))
+		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
+		return
+	}
 
 	roleID, err := roles2.R().Create(newRole)
 	if err != nil {
@@ -230,11 +230,11 @@ func PutRole(w http.ResponseWriter, r *http.Request) {
 	}
 	newRole.ID = roleID
 
-	// if ok, err := newRole.IsValid(); !ok {
-	// 	zap.L().Warn("Role is not valid", zap.Error(err))
-	// 	render.Error(w, r, render.ErrAPIResourceInvalid, err)
-	// 	return
-	// }
+	if ok, err := newRole.IsValid(); !ok {
+		zap.L().Warn("Role is not valid", zap.Error(err))
+		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
+		return
+	}
 
 	err = roles2.R().Update(newRole)
 	if err != nil {

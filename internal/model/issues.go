@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
+	"unicode/utf8"
 )
 
 // Action object that represents the actions to be taken for an Issue
@@ -25,10 +27,31 @@ func NewAction(id int64, name string, description string, rootCauseID int64) Act
 	}
 }
 
+const (
+	// NameMaxLength is the maximum number of characters of an action or root cause name (varchar(100) in database)
+	NameMaxLength = 100
+	// DescriptionMaxLength is the maximum number of characters of an action or root cause description (varchar(500) in database)
+	DescriptionMaxLength = 500
+)
+
+// checkNameAndDescriptionLength checks the length of the name and description of an action or root cause
+func checkNameAndDescriptionLength(name string, description string) (bool, error) {
+	if utf8.RuneCountInString(name) > NameMaxLength {
+		return false, fmt.Errorf("name must not exceed %d characters", NameMaxLength)
+	}
+	if utf8.RuneCountInString(description) > DescriptionMaxLength {
+		return false, fmt.Errorf("description must not exceed %d characters", DescriptionMaxLength)
+	}
+	return true, nil
+}
+
 // IsValid checks if an action definition is valid and has no missing mandatory fields
 func (action *Action) IsValid() (bool, error) {
 	if action.Name == "" {
 		return false, errors.New("missing Name")
+	}
+	if ok, err := checkNameAndDescriptionLength(action.Name, action.Description); !ok {
+		return false, err
 	}
 	if action.RootCauseID == 0 {
 		return false, errors.New("missing RootCauseID (or 0 value)")
@@ -60,6 +83,9 @@ func NewRootCause(id int64, name string, description string, situationID int64, 
 func (rootcause *RootCause) IsValid() (bool, error) {
 	if rootcause.Name == "" {
 		return false, errors.New("missing Name")
+	}
+	if ok, err := checkNameAndDescriptionLength(rootcause.Name, rootcause.Description); !ok {
+		return false, err
 	}
 	if rootcause.SituationID == 0 {
 		return false, errors.New("missing SituationID (or 0 value)")

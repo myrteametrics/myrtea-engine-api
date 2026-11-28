@@ -2,7 +2,9 @@ package apikey
 
 import (
 	"errors"
+	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	sdksecurity "github.com/myrteametrics/myrtea-sdk/v5/security"
@@ -10,6 +12,9 @@ import (
 )
 
 const ApiKeyLength = 48
+
+// NameMaxLength is the maximum number of characters of an API key name (varchar(100) in database)
+const NameMaxLength = 100
 
 // APIKey represents a stored API key
 type APIKey struct {
@@ -32,6 +37,10 @@ func (key *APIKey) IsValid() error {
 
 	if len(key.Name) < 3 {
 		return errors.New("name is too short (less than 3 characters)")
+	}
+
+	if utf8.RuneCountInString(key.Name) > NameMaxLength {
+		return fmt.Errorf("name must not exceed %d characters", NameMaxLength)
 	}
 
 	if key.RoleID == uuid.Nil {

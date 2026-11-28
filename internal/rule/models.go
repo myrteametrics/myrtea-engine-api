@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/emailutils"
 	"github.com/myrteametrics/myrtea-sdk/v5/expression"
@@ -26,10 +27,16 @@ type Rule struct {
 	ruleeng.DefaultRule
 }
 
+// NameMaxLength is the maximum number of characters of a rule name (varchar(100) in database)
+const NameMaxLength = 100
+
 // IsValid checks if a rule definition is valid and has no missing mandatory fields
 func (r *Rule) IsValid() (bool, error) {
 	if r.Name == "" {
 		return false, errors.New("missing Name")
+	}
+	if utf8.RuneCountInString(r.Name) > NameMaxLength {
+		return false, fmt.Errorf("name must not exceed %d characters", NameMaxLength)
 	}
 	if r.Description == "" {
 		return false, errors.New("missing Title")

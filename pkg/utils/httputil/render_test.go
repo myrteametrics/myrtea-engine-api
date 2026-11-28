@@ -53,7 +53,7 @@ func TestJSONMap(t *testing.T) {
 	}
 }
 
-func TestErrorUniqueViolation(t *testing.T) {
+func TestErrorDatabaseViolations(t *testing.T) {
 	tests := []struct {
 		name    string
 		err     error
@@ -70,6 +70,8 @@ func TestErrorUniqueViolation(t *testing.T) {
 			http.StatusBadRequest, `a role with this name already exists`},
 		{"unknown constraint", &pq.Error{Code: "23505", Constraint: "other", Detail: "Key (a)=(b) already exists."},
 			http.StatusBadRequest, `a resource with the same values already exists: Key (a)=(b) already exists.`},
+		{"too long", &pq.Error{Code: "22001", Message: "value too long for type character varying(100)"},
+			http.StatusBadRequest, `a value is too long, it must not exceed 100 characters`},
 		{"other error", &pq.Error{Code: "23503"}, http.StatusInternalServerError, ``},
 	}
 	for _, tt := range tests {

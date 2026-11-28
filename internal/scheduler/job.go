@@ -3,7 +3,9 @@ package scheduler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/robfig/cron/v3"
 	"go.uber.org/zap"
@@ -33,10 +35,16 @@ type InternalSchedule struct {
 	Enabled  bool        `json:"enabled"`
 }
 
+// NameMaxLength is the maximum number of characters of a schedule name (varchar(100) in database)
+const NameMaxLength = 100
+
 // IsValid checks if an internal schedule definition is valid and has no missing mandatory fields
 func (schedule *InternalSchedule) IsValid() (bool, error) {
 	if schedule.Name == "" {
 		return false, errors.New("missing Name")
+	}
+	if utf8.RuneCountInString(schedule.Name) > NameMaxLength {
+		return false, fmt.Errorf("name must not exceed %d characters", NameMaxLength)
 	}
 	if schedule.CronExpr == "" {
 		return false, errors.New("missing CronExpr")

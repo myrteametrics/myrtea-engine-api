@@ -164,6 +164,11 @@ func ValidateModel(w http.ResponseWriter, r *http.Request) {
 		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
 		return
 	}
+	if err := checkNameLength(newModel.Name); err != nil {
+		zap.L().Warn("Name is too long", zap.Error(err))
+		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
+		return
+	}
 
 	httputil.JSON(w, r, newModel)
 }
@@ -201,6 +206,11 @@ func PostModel(w http.ResponseWriter, r *http.Request) {
 
 	if ok, err := newModel.IsValid(); !ok {
 		zap.L().Error("Model is invalid", zap.Error(err))
+		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
+		return
+	}
+	if err := checkNameLength(newModel.Name); err != nil {
+		zap.L().Warn("Name is too long", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
 		return
 	}
@@ -270,6 +280,11 @@ func PutModel(w http.ResponseWriter, r *http.Request) {
 
 	if ok, err := newModel.IsValid(); !ok {
 		zap.L().Error("Model is invalid", zap.Error(err))
+		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
+		return
+	}
+	if err := checkNameLength(newModel.Name); err != nil {
+		zap.L().Warn("Name is too long", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
 		return
 	}

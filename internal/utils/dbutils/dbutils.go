@@ -112,6 +112,23 @@ func uniqueViolationValue(detail string, trimStart, trimEnd int) (string, bool) 
 	return strings.Join(values[trimStart:len(values)-trimEnd], ", "), true
 }
 
+// stringTooLongLength matches the maximum length in the message of a string data right truncation,
+// ie. "value too long for type character varying(100)"
+var stringTooLongLength = regexp.MustCompile(`character varying\((\d+)\)`)
+
+// StringTooLongMessage returns a message stating the maximum length if the error is a string data right
+// truncation (code 22001), ie. a value longer than its varchar column (the column is not given by the database)
+func StringTooLongMessage(err error) (string, bool) {
+	pqErr, ok := errors.AsType[*pq.Error](err)
+	if !ok || pqErr.Code != "22001" {
+		return "", false
+	}
+	if matches := stringTooLongLength.FindStringSubmatch(pqErr.Message); matches != nil {
+		return fmt.Sprintf("a value is too long, it must not exceed %s characters", matches[1]), true
+	}
+	return "a value is too long", true
+}
+
 // ForeignKeyViolation checks if the error is of code 23503
 func ForeignKeyViolation(err error) *pq.Error {
 	if pqerr, ok := errors.AsType[*pq.Error](err); ok && pqerr.Code == "23503" {
