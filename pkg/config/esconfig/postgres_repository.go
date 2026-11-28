@@ -46,7 +46,7 @@ func (r *PostgresRepository) newStatement() sq.StatementBuilderType {
 func (r *PostgresRepository) checkRowsAffected(res sql.Result, nbRows int64) error {
 	i, err := res.RowsAffected()
 	if err != nil {
-		return errors.New("error with the affected rows:" + err.Error())
+		return fmt.Errorf("error with the affected rows:%w", err)
 	}
 	if i != nbRows {
 		return errors.New("no row inserted (or multiple row inserted) instead of 1 row")

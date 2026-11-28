@@ -64,7 +64,7 @@ func (r *PostgresRepository) Create(schedule InternalSchedule) (int64, error) {
 
 	err = statement.QueryRow().Scan(&id)
 	if err != nil {
-		return -1, errors.New("couldn't query the database:" + err.Error())
+		return -1, fmt.Errorf("couldn't query the database:%w", err)
 	}
 
 	return id, nil
@@ -87,7 +87,7 @@ func (r *PostgresRepository) Get(id int64) (InternalSchedule, bool, error) {
 		var jobData string
 		err := rows.Scan(&schedule.ID, &schedule.Name, &schedule.CronExpr, &schedule.JobType, &jobData, &schedule.Enabled)
 		if err != nil {
-			return InternalSchedule{}, false, errors.New("couldn't scan the retrieved data: " + err.Error())
+			return InternalSchedule{}, false, fmt.Errorf("couldn't scan the retrieved data: %w", err)
 		}
 
 		job, err := UnmarshalInternalJob(schedule.JobType, []byte(jobData), schedule.ID)
@@ -123,11 +123,11 @@ func (r *PostgresRepository) Update(schedule InternalSchedule) error {
 		"enabled":       schedule.Enabled,
 	})
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 	i, err := res.RowsAffected()
 	if err != nil {
-		return errors.New("error with the affected rows:" + err.Error())
+		return fmt.Errorf("error with the affected rows:%w", err)
 	}
 	if i != 1 {
 		return errors.New("no row inserted (or multiple row inserted) instead of 1 row")
@@ -164,7 +164,7 @@ func (r *PostgresRepository) GetAll() (map[int64]InternalSchedule, error) {
 
 	if err != nil {
 		zap.L().Error("Couldn't retrieve the InternalSchedules", zap.Error(err))
-		return nil, errors.New("couldn't retrieve the InternalSchedules " + err.Error())
+		return nil, fmt.Errorf("couldn't retrieve the InternalSchedules %w", err)
 	}
 	defer rows.Close()
 
@@ -174,7 +174,7 @@ func (r *PostgresRepository) GetAll() (map[int64]InternalSchedule, error) {
 		var jobData string
 		err := rows.Scan(&schedule.ID, &schedule.Name, &schedule.CronExpr, &schedule.JobType, &jobData, &schedule.Enabled)
 		if err != nil {
-			return nil, errors.New("couldn't scan the retrieved data: " + err.Error())
+			return nil, fmt.Errorf("couldn't scan the retrieved data: %w", err)
 		}
 
 		job, err := UnmarshalInternalJob(schedule.JobType, []byte(jobData), schedule.ID)

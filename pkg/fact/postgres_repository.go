@@ -3,6 +3,7 @@ package fact
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/myrteametrics/myrtea-sdk/v5/repositories/utils"
@@ -142,7 +143,7 @@ func (r *PostgresRepository) Update(id int64, fact engine.Fact) error {
 
 	factdata, err := json.Marshal(fact)
 	if err != nil {
-		return errors.New("couldn't marshall the provided data:" + err.Error())
+		return fmt.Errorf("couldn't marshall the provided data:%w", err)
 	}
 
 	t := time.Now().Truncate(1 * time.Millisecond).UTC()
@@ -153,11 +154,11 @@ func (r *PostgresRepository) Update(id int64, fact engine.Fact) error {
 		"last_modified": t,
 	})
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 	i, err := res.RowsAffected()
 	if err != nil {
-		return errors.New("error with the affected rows:" + err.Error())
+		return fmt.Errorf("error with the affected rows:%w", err)
 	}
 	if i != 1 {
 		return errors.New("no row inserted (or multiple row inserted) instead of 1 row")

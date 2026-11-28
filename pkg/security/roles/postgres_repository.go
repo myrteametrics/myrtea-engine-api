@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 
 	sq "github.com/Masterminds/squirrel"
 	uuid "github.com/google/uuid"
@@ -214,7 +215,7 @@ func (r *PostgresRepository) scan(rows *sql.Rows) (Role, error) {
 	role := Role{}
 	err := rows.Scan(&role.ID, &role.Name, &role.HomePage)
 	if err != nil {
-		return Role{}, errors.New("couldn't scan the retrieved data: " + err.Error())
+		return Role{}, fmt.Errorf("couldn't scan the retrieved data: %w", err)
 	}
 	return role, nil
 }

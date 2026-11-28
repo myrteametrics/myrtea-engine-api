@@ -3,6 +3,7 @@ package modeler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/myrteametrics/myrtea-sdk/v5/repositories/utils"
 
@@ -129,7 +130,7 @@ func (r *PostgresRepository) Create(model modeler.Model) (int64, error) {
 
 	err = statement.QueryRow().Scan(&id)
 	if err != nil {
-		return -1, errors.New("couldn't query the database:" + err.Error())
+		return -1, fmt.Errorf("couldn't query the database:%w", err)
 	}
 
 	return id, nil
@@ -139,7 +140,7 @@ func (r *PostgresRepository) Create(model modeler.Model) (int64, error) {
 func (r *PostgresRepository) Update(id int64, model modeler.Model) error {
 	modeldata, err := json.Marshal(model)
 	if err != nil {
-		return errors.New("couldn't marshall the provided data:" + err.Error())
+		return fmt.Errorf("couldn't marshall the provided data:%w", err)
 	}
 
 	query := `UPDATE model_v1 SET name = :name, definition = :definition WHERE id = :id`
@@ -150,11 +151,11 @@ func (r *PostgresRepository) Update(id int64, model modeler.Model) error {
 	}
 	res, err := r.conn.NamedExec(query, params)
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 	i, err := res.RowsAffected()
 	if err != nil {
-		return errors.New("error with the affected rows:" + err.Error())
+		return fmt.Errorf("error with the affected rows:%w", err)
 	}
 	if i != 1 {
 		return errors.New("no row inserted (or multiple row inserted) instead of 1 row")

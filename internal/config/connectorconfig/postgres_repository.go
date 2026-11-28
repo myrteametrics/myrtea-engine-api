@@ -91,7 +91,7 @@ func (r *PostgresRepository) Create(tx *sqlx.Tx, ConnectorConfig model.Connector
 
 	err := statement.QueryRow().Scan(&id)
 	if err != nil {
-		return -1, errors.New("couldn't query the database:" + err.Error())
+		return -1, fmt.Errorf("couldn't query the database:%w", err)
 	}
 
 	return id, nil
@@ -116,12 +116,12 @@ func (r *PostgresRepository) Update(tx *sqlx.Tx, id int64, ConnectorConfig model
 		res, err = r.conn.NamedExec(query, params)
 	}
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 
 	i, err := res.RowsAffected()
 	if err != nil {
-		return errors.New("error with the affected rows:" + err.Error())
+		return fmt.Errorf("error with the affected rows:%w", err)
 	}
 	if i != 1 {
 		return errors.New("no row updated (or multiple row updated) instead of 1 row")
@@ -144,7 +144,7 @@ func (r *PostgresRepository) Delete(tx *sqlx.Tx, id int64) error {
 		res, err = r.conn.NamedExec(query, params)
 	}
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 
 	i, err := res.RowsAffected()
