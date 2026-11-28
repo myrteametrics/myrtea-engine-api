@@ -174,9 +174,19 @@ func (r *PostgresRepository) SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.U
 		return err
 	}
 
-	if len(roleUUIDs) > 0 {
+	// the link table has no primary key, so a role listed twice would be linked twice
+	uniqueRoleUUIDs := make([]uuid.UUID, 0, len(roleUUIDs))
+	seen := make(map[uuid.UUID]bool, len(roleUUIDs))
+	for _, roleUUID := range roleUUIDs {
+		if !seen[roleUUID] {
+			seen[roleUUID] = true
+			uniqueRoleUUIDs = append(uniqueRoleUUIDs, roleUUID)
+		}
+	}
+
+	if len(uniqueRoleUUIDs) > 0 {
 		stmt := r.newTransactionStatement(tx).Insert("users_roles_v4").Columns("user_id", "role_id")
-		for _, roleUUID := range roleUUIDs {
+		for _, roleUUID := range uniqueRoleUUIDs {
 			stmt = stmt.Values(userUUID, roleUUID)
 		}
 		result, err := stmt.Exec()
@@ -184,7 +194,7 @@ func (r *PostgresRepository) SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.U
 			tx.Rollback()
 			return err
 		}
-		if err := dbutils.CheckRowAffected(result, int64(len(roleUUIDs))); err != nil {
+		if err := dbutils.CheckRowAffected(result, int64(len(uniqueRoleUUIDs))); err != nil {
 			tx.Rollback()
 			return err
 		}

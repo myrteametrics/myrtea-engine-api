@@ -64,6 +64,12 @@ func (user *UserWithPassword) IsValid() (bool, error) {
 	return true, nil
 }
 
+// UserWithRoles is a user along with its roles, as returned by the users administration endpoints
+type UserWithRoles struct {
+	User
+	Roles []roles.Role `json:"roles"`
+}
+
 type UserWithPermissions struct {
 	User
 	Roles       []roles.Role             `json:"roles"`

@@ -141,6 +141,31 @@ func (r *PostgresRepository) GetAllForUser(userUUID uuid.UUID) ([]Role, error) {
 	return r.scanAll(rows)
 }
 
+// GetAllByUser returns the roles of every user having at least one role, by user UUID
+func (r *PostgresRepository) GetAllByUser() (map[uuid.UUID][]Role, error) {
+	rows, err := r.newStatement().
+		Select("users_roles_v4.user_id", "roles_v4.id", "roles_v4.name", "roles_v4.home_page").
+		From(table).
+		InnerJoin("users_roles_v4 on roles_v4.id = users_roles_v4.role_id").
+		OrderBy("roles_v4.name").
+		Query()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	rolesByUser := make(map[uuid.UUID][]Role)
+	for rows.Next() {
+		var userUUID uuid.UUID
+		role := Role{}
+		if err := rows.Scan(&userUUID, &role.ID, &role.Name, &role.HomePage); err != nil {
+			return nil, fmt.Errorf("couldn't scan the retrieved data: %w", err)
+		}
+		rolesByUser[userUUID] = append(rolesByUser[userUUID], role)
+	}
+	return rolesByUser, rows.Err()
+}
+
 // SetRolePermissions replaces the permissions of a role (an empty list removes all its permissions)
 func (r *PostgresRepository) SetRolePermissions(roleUUID uuid.UUID, permissionUUIDs []uuid.UUID) error {
 	ctx := context.Background()
