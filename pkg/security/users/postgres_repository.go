@@ -145,30 +145,35 @@ func (r *PostgresRepository) GetAllForRole(roleUUID uuid.UUID) ([]User, error) {
 	return dbutils.ScanAllStruct[User](rows)
 }
 
+// SetUserRoles replaces the roles of a user (an empty list removes all its roles)
 func (r *PostgresRepository) SetUserRoles(userUUID uuid.UUID, roleUUIDs []uuid.UUID) error {
 	ctx := context.Background()
 	tx, err := r.conn.BeginTx(ctx, nil)
-	result, err := r.newTransactionStatement(tx).Delete("users_roles_v4").Where("user_id = ?", userUUID).Exec()
+	if err != nil {
+		return err
+	}
+	_, err = r.newTransactionStatement(tx).Delete("users_roles_v4").Where("user_id = ?", userUUID).Exec()
 	if err != nil {
 		tx.Rollback()
 		return err
 	}
 
-	stmt := r.newTransactionStatement(tx).Insert("users_roles_v4").Columns("user_id", "role_id")
-	for _, roleUUID := range roleUUIDs {
-		stmt = stmt.Values(userUUID, roleUUID)
+	if len(roleUUIDs) > 0 {
+		stmt := r.newTransactionStatement(tx).Insert("users_roles_v4").Columns("user_id", "role_id")
+		for _, roleUUID := range roleUUIDs {
+			stmt = stmt.Values(userUUID, roleUUID)
+		}
+		result, err := stmt.Exec()
+		if err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := dbutils.CheckRowAffected(result, int64(len(roleUUIDs))); err != nil {
+			tx.Rollback()
+			return err
+		}
 	}
-	result, err = stmt.Exec()
-	if err != nil {
-		tx.Rollback()
-		return err
-	}
-	if err := dbutils.CheckRowAffected(result, int64(len(roleUUIDs))); err != nil {
-		tx.Rollback()
-		return err
-	}
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
 
 const (

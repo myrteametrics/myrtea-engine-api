@@ -29,6 +29,14 @@ func UniqueViolation(err error) *pq.Error {
 	return nil
 }
 
+// ForeignKeyViolation checks if the error is of code 23503
+func ForeignKeyViolation(err error) *pq.Error {
+	if pqerr, ok := errors.AsType[*pq.Error](err); ok && pqerr.Code == "23503" {
+		return pqerr
+	}
+	return nil
+}
+
 // CheckRowAffected checks if the number of rows affected by a query is the expected number
 func CheckRowAffected(result sql.Result, nbRows int64) error {
 	i, err := result.RowsAffected()

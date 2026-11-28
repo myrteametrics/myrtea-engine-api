@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/dbutils"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	roles2 "github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/roles"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
@@ -289,12 +290,29 @@ func DeleteRole(w http.ResponseWriter, r *http.Request) {
 
 	err = roles2.R().Delete(roleID)
 	if err != nil {
+		if pqErr := dbutils.ForeignKeyViolation(err); pqErr != nil {
+			zap.L().Warn("Cannot delete role still in use", zap.String("table", pqErr.Table), zap.Error(err))
+			httputil.Error(w, r, httputil.ErrAPIResourceInvalid, roleInUseError(pqErr.Table))
+			return
+		}
 		zap.L().Error("Cannot delete role", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIDBDeleteFailed, err)
 		return
 	}
 
 	httputil.OK(w, r)
+}
+
+// roleInUseError returns the error explaining why a role cannot be deleted, from the table still referencing it
+func roleInUseError(table string) error {
+	switch table {
+	case "users_roles_v4":
+		return errors.New("role is still assigned to at least one user, remove it from these users first")
+	case "api_keys_v1":
+		return errors.New("role is still used by at least one API key, delete these API keys first")
+	default:
+		return errors.New("role is still used by other resources")
+	}
 }
 
 // SetRolePermissions godoc

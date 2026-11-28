@@ -86,16 +86,31 @@ func (r *PostgresRepository) Update(role Role) error {
 	return r.checkRowAffected(result, 1)
 }
 
-// Delete deletes an User Role in the repository
+// Delete deletes an User Role in the repository, along with its links to its permissions
+// (it fails with a foreign key violation if the role is still assigned to users or API keys)
 func (r *PostgresRepository) Delete(uuid uuid.UUID) error {
-	result, err := r.newStatement().
+	tx, err := r.conn.Begin()
+	if err != nil {
+		return err
+	}
+	_, err = r.newTransactionStatement(tx).Delete("roles_permissions_v4").Where("role_id = ?", uuid).Exec()
+	if err != nil {
+		tx.Rollback()
+		return err
+	}
+	result, err := r.newTransactionStatement(tx).
 		Delete(table).
 		Where("id = ?", uuid).
 		Exec()
 	if err != nil {
+		tx.Rollback()
 		return err
 	}
-	return r.checkRowAffected(result, 1)
+	if err := r.checkRowAffected(result, 1); err != nil {
+		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
 }
 
 // GetAll returns all User Roles in the repository
@@ -125,30 +140,35 @@ func (r *PostgresRepository) GetAllForUser(userUUID uuid.UUID) ([]Role, error) {
 	return r.scanAll(rows)
 }
 
+// SetRolePermissions replaces the permissions of a role (an empty list removes all its permissions)
 func (r *PostgresRepository) SetRolePermissions(roleUUID uuid.UUID, permissionUUIDs []uuid.UUID) error {
 	ctx := context.Background()
 	tx, err := r.conn.BeginTx(ctx, nil)
-	result, err := r.newTransactionStatement(tx).Delete("roles_permissions_v4").Where("role_id = ?", roleUUID).Exec()
+	if err != nil {
+		return err
+	}
+	_, err = r.newTransactionStatement(tx).Delete("roles_permissions_v4").Where("role_id = ?", roleUUID).Exec()
 	if err != nil {
 		tx.Rollback()
 		return err
 	}
 
-	stmt := r.newTransactionStatement(tx).Insert("roles_permissions_v4").Columns("role_id", "permission_id")
-	for _, permissionUUID := range permissionUUIDs {
-		stmt = stmt.Values(roleUUID, permissionUUID)
+	if len(permissionUUIDs) > 0 {
+		stmt := r.newTransactionStatement(tx).Insert("roles_permissions_v4").Columns("role_id", "permission_id")
+		for _, permissionUUID := range permissionUUIDs {
+			stmt = stmt.Values(roleUUID, permissionUUID)
+		}
+		result, err := stmt.Exec()
+		if err != nil {
+			tx.Rollback()
+			return err
+		}
+		if err := r.checkRowAffected(result, int64(len(permissionUUIDs))); err != nil {
+			tx.Rollback()
+			return err
+		}
 	}
-	result, err = stmt.Exec()
-	if err != nil {
-		tx.Rollback()
-		return err
-	}
-	if err := r.checkRowAffected(result, int64(len(permissionUUIDs))); err != nil {
-		tx.Rollback()
-		return err
-	}
-	tx.Commit()
-	return nil
+	return tx.Commit()
 }
 
 func (r *PostgresRepository) newTransactionStatement(tx *sql.Tx) sq.StatementBuilderType {
