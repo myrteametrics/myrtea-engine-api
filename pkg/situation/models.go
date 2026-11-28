@@ -4,9 +4,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"unicode/utf8"
 
 	"github.com/myrteametrics/myrtea-sdk/v5/expression"
 )
+
+// NameMaxLength is the maximum number of characters of a situation or template instance name (varchar(100) in database)
+const NameMaxLength = 100
+
+var errNameTooLong = fmt.Errorf("name must not exceed %d characters", NameMaxLength)
 
 // Situation is a struct used to represent a situation (or an ensemble of fact)
 type Situation struct {
@@ -38,6 +44,9 @@ type ExpressionFact struct {
 func (s Situation) IsValid() (bool, error) {
 	if s.Name == "" {
 		return false, errors.New("missing Name")
+	}
+	if utf8.RuneCountInString(s.Name) > NameMaxLength {
+		return false, errNameTooLong
 	}
 	if s.Facts == nil {
 		return false, errors.New("missing Facts")
@@ -100,6 +109,9 @@ type SituationWithInstances struct {
 func (s TemplateInstance) IsValid() (bool, error) {
 	if s.Name == "" {
 		return false, errors.New("missing Name")
+	}
+	if utf8.RuneCountInString(s.Name) > NameMaxLength {
+		return false, errNameTooLong
 	}
 
 	// we want to verify, if all parameter's syntaxes are valid
