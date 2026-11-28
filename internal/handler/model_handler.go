@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/dbutils"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/fact"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
@@ -208,10 +207,6 @@ func PostModel(w http.ResponseWriter, r *http.Request) {
 
 	idModel, err := model.R().Create(newModel)
 	if err != nil {
-		if dbutils.UniqueViolation(err) != nil {
-			httputil.Error(w, r, httputil.ErrAPIResourceInvalid, errors.New("model with same name already exists"))
-			return
-		}
 		zap.L().Error("Error while creating the Model", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIDBInsertFailed, err)
 		return

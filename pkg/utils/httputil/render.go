@@ -2,6 +2,7 @@ package httputil
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/dbutils"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
 )
@@ -153,7 +155,16 @@ func JSON(w http.ResponseWriter, r *http.Request, data interface{}) {
 
 // Error handles and return an error (JSON format) with corresponding HTTP status
 // In case the API is configured with HTTP_SERVER_API_ENABLE_VERBOSE_ERROR = true, the detailed errors will also be sent in the JSON response
+// An internal error caused by a unique violation in the database (ie. a resource name already used) is returned as
+// an invalid resource error explaining which resource already exists.
 func Error(w http.ResponseWriter, r *http.Request, apiError APIError, err error) {
+	if apiError.Status == http.StatusInternalServerError {
+		if message, ok := dbutils.UniqueViolationMessage(err); ok {
+			apiError = ErrAPIResourceInvalid
+			err = errors.New(message)
+		}
+	}
+
 	apiError.RequestID = middleware.GetReqID(r.Context())
 
 	if err != nil {
