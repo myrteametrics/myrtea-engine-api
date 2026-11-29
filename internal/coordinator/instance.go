@@ -100,8 +100,11 @@ func InitInstance(instanceName string, models map[int64]modeler.Model) error {
 
 // RefreshPendingModels replaces the definition of every pending model with its current one, found by id with get,
 // and drops the pending models which no longer exist. It is called before a deferred initialisation, so that the
-// logical indices initialised when Elasticsearch is back match the models as they are then (as a restart would do),
-// and not as they were at start-up. A model which cannot be looked up keeps its previous definition.
+// logical indices initialised when Elasticsearch is back match the models as they are then, and not as they were
+// at start-up. A model is the same one only if its id and its name are unchanged: a renamed model, or a new model
+// which reused the id of a deleted one, is handled like any model created after start-up (its logical index is
+// initialised by the template update or at the next start). A model which cannot be looked up keeps its previous
+// definition.
 func (i *Instance) RefreshPendingModels(get func(id int64) (modeler.Model, bool, error)) {
 	i.initMu.Lock()
 	defer i.initMu.Unlock()
@@ -122,8 +125,8 @@ func (i *Instance) RefreshPendingModels(get func(id int64) (modeler.Model, bool,
 			refreshed[model.Name] = model
 			continue
 		}
-		if !found {
-			zap.L().Info("The pending model has been deleted, its logical index will not be initialized",
+		if !found || current.Name != model.Name {
+			zap.L().Info("The pending model has been deleted or renamed, its logical index will not be initialized now",
 				zap.String("model", model.Name), zap.Int64("id", model.ID))
 			continue
 		}

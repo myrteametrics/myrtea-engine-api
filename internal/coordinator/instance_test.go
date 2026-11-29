@@ -118,11 +118,13 @@ func TestRefreshPendingModels(t *testing.T) {
 		1: {ID: 1, Name: "kept"},
 		2: {ID: 2, Name: "deleted"},
 		3: {ID: 3, Name: "renamed"},
+		5: {ID: 5, Name: "reused"},
 		4: {ID: 4, Name: "unreadable"},
 	})
 	current := map[int64]modeler.Model{
 		1: {ID: 1, Name: "kept", Synonyms: []string{"updated"}},
 		3: {ID: 3, Name: "renamed-now"},
+		5: {ID: 5, Name: "new-model-reusing-the-id"},
 	}
 	instance.RefreshPendingModels(func(id int64) (modeler.Model, bool, error) {
 		if id == 4 {
@@ -132,7 +134,7 @@ func TestRefreshPendingModels(t *testing.T) {
 		return model, found, nil
 	})
 
-	if got := instance.PendingModels(); !reflect.DeepEqual(got, []string{"kept", "renamed-now", "unreadable"}) {
+	if got := instance.PendingModels(); !reflect.DeepEqual(got, []string{"kept", "unreadable"}) {
 		t.Errorf("unexpected pending models %v", got)
 	}
 	if got := instance.pending["kept"].Synonyms; !reflect.DeepEqual(got, []string{"updated"}) {
