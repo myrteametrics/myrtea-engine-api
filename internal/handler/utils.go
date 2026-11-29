@@ -115,15 +115,28 @@ func QueryParamToOptionalStringArray(r *http.Request, name string, separator str
 func QueryParamToOptionalTime(r *http.Request, name string, orDefault time.Time) (time.Time, error) {
 	param := r.URL.Query().Get(name)
 	if param != "" {
-		return time.Parse("2006-01-02T15:04:05.000Z07:00", param)
+		return parseQueryTime(param)
 	}
 	return orDefault, nil
+}
+
+// parseQueryTime parses a date of a query parameter: the myrtea layout 2006-01-02T15:04:05.000Z07:00, or RFC3339
+// with or without fractional seconds. In a URL, the + of a positive offset must be encoded as %2B, or it is read as a space.
+func parseQueryTime(value string) (time.Time, error) {
+	t, err := time.Parse("2006-01-02T15:04:05.000Z07:00", value)
+	if err == nil {
+		return t, nil
+	}
+	if t, rfcErr := time.Parse(time.RFC3339, value); rfcErr == nil {
+		return t, nil
+	}
+	return time.Time{}, err
 }
 
 func QueryParamToTime(r *http.Request, name string) (time.Time, error) {
 	param := r.URL.Query().Get(name)
 	if param != "" {
-		return time.Parse("2006-01-02T15:04:05.000Z07:00", param)
+		return parseQueryTime(param)
 	}
 	return time.Time{}, fmt.Errorf("missing query parameter %s", name)
 }

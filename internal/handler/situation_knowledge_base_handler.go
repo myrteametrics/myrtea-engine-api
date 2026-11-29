@@ -37,7 +37,7 @@ var readLastFactResult history.LastFactResultReader = func(situationID int64, in
 //	@Produce		json
 //	@Param			id			path	int		true	"Situation ID"
 //	@Param			instanceid	query	int		false	"Situation instance ID, required for a template situation"
-//	@Param			time		query	string	false	"Time of the date keywords (2006-01-02T15:04:05.000Z07:00), now by default"
+//	@Param			time		query	string	false	"Time of the date keywords, now by default: RFC3339 date, with or without milliseconds (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
 //	@Security		Bearer
 //	@Security		ApiKeyAuth
 //	@Success		200	{object}	history.KnowledgeBasePreview	"knowledge base"

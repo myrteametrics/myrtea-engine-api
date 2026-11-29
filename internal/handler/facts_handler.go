@@ -329,7 +329,7 @@ func DeleteFact(w http.ResponseWriter, r *http.Request) {
 //	@Produce		json
 //	@Param			id				path	int		true	"Fact ID"
 //	@Param			byName			query	string	false	"Find fact by it's name"
-//	@Param			time			query	string	false	"Timestamp used for the fact execution"
+//	@Param			time			query	string	false	"Timestamp used for the fact execution: RFC3339 date, with or without milliseconds (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
 //	@Param			nhit			query	int		false	"Hit per page"
 //	@Param			offset			query	int		false	"Offset number"
 //	@Param			placeholders	query	string	false	"Placeholders (format: key1:value1,key2:value2)"
@@ -540,7 +540,7 @@ func ExecuteFactOrGetHits(w http.ResponseWriter, r *http.Request) {
 //	@Consumme		json
 //	@Produce		json
 //	@Param			fact			body	engine.Fact	true	"Fact definition (json)"
-//	@Param			time			query	string		true	"Timestamp used for the fact execution"
+//	@Param			time			query	string		true	"Timestamp used for the fact execution (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
 //	@Param			nhit			query	int			false	"Hit per page"
 //	@Param			offset			query	int			false	"Offset number"
 //	@Param			placeholders	query	string		false	"Placeholders (format key1:value1,key2:value2)"
@@ -629,7 +629,7 @@ func BuildAndExecuteFact(w http.ResponseWriter, r *http.Request) {
 //	@Tags			Facts
 //	@Produce		json
 //	@Param			id					path	string	true	"Fact ID"
-//	@Param			time				query	string	true	"Timestamp used for the fact execution"
+//	@Param			time				query	string	true	"Timestamp used for the fact execution (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
 //	@Param			nhit				query	int		false	"Hit per page"
 //	@Param			offset				query	int		false	"Offset number"
 //	@Param			situationId			query	string	false	"Situation Id, necessary if the fact is template"
@@ -803,7 +803,7 @@ func GetFactHits(w http.ResponseWriter, r *http.Request) {
 //	@Param			byName			query	string	false	"Find fact by it's name"
 //	@Param			situationid		query	int	false	"Optional SituationID"
 //	@Param			instanceid		query	int	false	"Optional InstanceID"
-//	@Param			time			query	string	true	"Timestamp used for the fact execution"
+//	@Param			time			query	string	true	"Timestamp used for the fact execution (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
 //	@Param			nhit			query	int		false	"Hit per page"
 //	@Param			offset			query	int		false	"Offset number"
 //	@Param			placeholders	query	string	false	"Placeholders (format: key1:value1,key2:value2)"
