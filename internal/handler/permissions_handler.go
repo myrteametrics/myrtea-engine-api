@@ -146,7 +146,7 @@ func ValidatePermission(w http.ResponseWriter, r *http.Request) {
 //	@Router			/admin/security/permissions [post]
 func PostPermission(w http.ResponseWriter, r *http.Request) {
 	userCtx, _ := GetUserFromContext(r)
-	if !userCtx.HasPermission(permissions.New(permissions.TypePermission, permissions.All, permissions.ActionList)) {
+	if !userCtx.HasPermission(permissions.New(permissions.TypePermission, permissions.All, permissions.ActionCreate)) {
 		httputil.Error(w, r, httputil.ErrAPISecurityNoPermissions, errors.New("missing permission"))
 		return
 	}
@@ -213,8 +213,13 @@ func PutPermission(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Updating requires the update action, as for the other resources. The create action, which this route used to
+	// check, is still accepted so that the roles granted only that action to edit permissions keep doing so.
 	userCtx, _ := GetUserFromContext(r)
-	if !userCtx.HasPermission(permissions.New(permissions.TypePermission, permissionID.String(), permissions.ActionCreate)) {
+	if !userCtx.HasPermissionAtLeastOne([]permissions.Permission{
+		permissions.New(permissions.TypePermission, permissionID.String(), permissions.ActionUpdate),
+		permissions.New(permissions.TypePermission, permissionID.String(), permissions.ActionCreate),
+	}) {
 		httputil.Error(w, r, httputil.ErrAPISecurityNoPermissions, errors.New("missing permission"))
 		return
 	}
