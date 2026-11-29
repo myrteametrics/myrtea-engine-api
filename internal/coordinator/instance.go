@@ -98,6 +98,44 @@ func InitInstance(instanceName string, models map[int64]modeler.Model) error {
 	return err
 }
 
+// RefreshPendingModels replaces the definition of every pending model with its current one, found by id with get,
+// and drops the pending models which no longer exist. It is called before a deferred initialisation, so that the
+// logical indices initialised when Elasticsearch is back match the models as they are then (as a restart would do),
+// and not as they were at start-up. A model which cannot be looked up keeps its previous definition.
+func (i *Instance) RefreshPendingModels(get func(id int64) (modeler.Model, bool, error)) {
+	i.initMu.Lock()
+	defer i.initMu.Unlock()
+
+	i.mu.RLock()
+	models := make([]modeler.Model, 0, len(i.pending))
+	for _, model := range i.pending {
+		models = append(models, model)
+	}
+	i.mu.RUnlock()
+
+	refreshed := make(map[string]modeler.Model, len(models))
+	for _, model := range models {
+		current, found, err := get(model.ID)
+		if err != nil {
+			zap.L().Warn("Cannot refresh the pending model, keeping its previous definition",
+				zap.String("model", model.Name), zap.Int64("id", model.ID), zap.Error(err))
+			refreshed[model.Name] = model
+			continue
+		}
+		if !found {
+			zap.L().Info("The pending model has been deleted, its logical index will not be initialized",
+				zap.String("model", model.Name), zap.Int64("id", model.ID))
+			continue
+		}
+		refreshed[current.Name] = current
+	}
+
+	i.mu.Lock()
+	i.pending = refreshed
+	i.Initialized = len(i.pending) == 0
+	i.mu.Unlock()
+}
+
 // InitPendingLogicalIndices tries to initialise the logical index of every pending model and returns the logical
 // indices newly initialised (their crons are not started). The models which fail stay pending and an error
 // describing them is returned.
