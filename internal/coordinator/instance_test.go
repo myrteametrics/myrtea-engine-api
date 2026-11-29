@@ -112,3 +112,37 @@ func TestTimeBasedCronsSkipWhenUnavailable(t *testing.T) {
 	cronIndex := &LogicalIndexCron{Name: "myrtea-model"}
 	cronIndex.rollover() // must return without using the (nil) cron or Elasticsearch
 }
+
+func TestRefreshPendingModels(t *testing.T) {
+	instance := NewInstance("myrtea", map[int64]modeler.Model{
+		1: {ID: 1, Name: "kept"},
+		2: {ID: 2, Name: "deleted"},
+		3: {ID: 3, Name: "renamed"},
+		5: {ID: 5, Name: "reused"},
+		4: {ID: 4, Name: "unreadable"},
+	})
+	current := map[int64]modeler.Model{
+		1: {ID: 1, Name: "kept", Synonyms: []string{"updated"}},
+		3: {ID: 3, Name: "renamed-now"},
+		5: {ID: 5, Name: "new-model-reusing-the-id"},
+	}
+	instance.RefreshPendingModels(func(id int64) (modeler.Model, bool, error) {
+		if id == 4 {
+			return modeler.Model{}, false, errors.New("postgres down")
+		}
+		model, found := current[id]
+		return model, found, nil
+	})
+
+	if got := instance.PendingModels(); !reflect.DeepEqual(got, []string{"kept", "unreadable"}) {
+		t.Errorf("unexpected pending models %v", got)
+	}
+	if got := instance.pending["kept"].Synonyms; !reflect.DeepEqual(got, []string{"updated"}) {
+		t.Errorf("the pending model must take its current definition, got %v", got)
+	}
+
+	instance.RefreshPendingModels(func(int64) (modeler.Model, bool, error) { return modeler.Model{}, false, nil })
+	if len(instance.PendingModels()) != 0 || !instance.Initialized {
+		t.Error("an instance whose pending models were all deleted must be initialized")
+	}
+}

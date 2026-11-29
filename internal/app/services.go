@@ -180,6 +180,13 @@ func initPendingLogicalIndices(stop <-chan struct{}) {
 		case <-esstatus.M().AvailableChan():
 		}
 
+		// the models may have been changed or deleted while Elasticsearch was unavailable
+		instance.RefreshPendingModels(modeler.R().Get)
+		if len(instance.PendingModels()) == 0 {
+			zap.L().Info("No pending logical index left to initialize")
+			return
+		}
+
 		zap.L().Info("Initializing the pending logical indices", zap.Strings("models", instance.PendingModels()))
 		initialized, err := instance.InitPendingLogicalIndices()
 		startLogicalIndicesCrons(slices.Values(initialized))
