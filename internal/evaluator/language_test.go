@@ -74,11 +74,10 @@ var validArguments = map[string][][]string{
 	"url_encode":                  {{`"a b"`}},
 	"url_decode":                  {{`"a+b"`}},
 	"date":                        {{`"2026-01-02"`}},
+	// The default calendar and "default-fr" are defined by myrtea-sdk, without database
+	"calendar_add_od":   {{`now`, `"1h"`}, {`now`, `"1h"`, `"default-fr"`}},
+	"calendar_delay_od": {{`startofday`, `now`}, {`startofday`, `now`, `"default-fr"`}},
 }
-
-// needsCalendar lists the functions whose evaluation needs a calendar loaded from the database:
-// only their argument count checks, done before the calendar is read, are tested
-var needsCalendar = map[string]bool{"calendar_add_od": true, "calendar_delay_od": true}
 
 var exampleVariables = map[string]interface{}{
 	"values": []float64{1, 2, 3},
@@ -127,11 +126,6 @@ func TestLanguageMatchesEvaluation(t *testing.T) {
 			}
 			if f.MaxArgs != nil && *f.MaxArgs != len(f.Parameters) {
 				t.Errorf("function %s: %d parameters but maxArgs %d", f.Name, len(f.Parameters), *f.MaxArgs)
-			}
-
-			if needsCalendar[f.Name] {
-				checkArityBounds(t, f, []string{`now`, `"1h"`, `"calendar"`, `"extra"`})
-				return
 			}
 
 			// The example is a valid expression
@@ -286,5 +280,46 @@ func TestLanguageImplicitVariables(t *testing.T) {
 	got, err := expression.Process(expression.LangEval, language.GlobalVariablePrefix+"language_test_variable", map[string]interface{}{})
 	if err != nil || got != "value" {
 		t.Errorf("global variable read as %s%s: %v (%v)", language.GlobalVariablePrefix, "language_test_variable", got, err)
+	}
+}
+
+// The description follows the behaviour of the myrtea-sdk version the API is built with
+func TestLanguageMatchesEngineBehaviour(t *testing.T) {
+	behaviour := probeEngine()
+	functions := make(map[string]FunctionDescription)
+	for _, f := range Language().Functions {
+		functions[f.Name] = f
+	}
+
+	for _, name := range []string{"max", "min", "sum", "average"} {
+		f := functions[name]
+		_, arrayErr := evaluate(name+"([3, 1, 2])", nil)
+		_, emptyErr := evaluate(name+"([])", nil)
+		if behaviour.TypedSlicesOnly {
+			if arrayErr == nil || f.Caveat != typedSliceCaveat {
+				t.Errorf("%s: arrays accepted (%v) or caveat missing (%q)", name, arrayErr, f.Caveat)
+			}
+		} else if arrayErr != nil || emptyErr == nil || !strings.Contains(f.Caveat, "empty array") {
+			t.Errorf("%s: arrays refused (%v), empty array accepted (%v) or caveat %q", name, arrayErr, emptyErr, f.Caveat)
+		}
+	}
+
+	extract := functions["extract_from_date"]
+	day, _ := evaluate(`extract_from_date("2020-02-08", "dayOfMonth")`, nil)
+	_, weekdayErr := evaluate(`extract_from_date("2020-02-08", "dayOfWeek")`, nil)
+	if behaviour.DayOfMonthIsWeekday {
+		if day != 6 || !strings.Contains(extract.Caveat, "dayOfMonth") || strings.Contains(extract.Description, "dayOfWeek") {
+			t.Errorf("extract_from_date: dayOfMonth %v, description %q, caveat %q", day, extract.Description, extract.Caveat)
+		}
+	} else if day != 8 || weekdayErr != nil || extract.Caveat != "" || !strings.Contains(extract.Description, "dayOfWeek") {
+		t.Errorf("extract_from_date: dayOfMonth %v, dayOfWeek %v, description %q, caveat %q", day, weekdayErr, extract.Description, extract.Caveat)
+	}
+
+	indexes := functions["generate_time_range_indexes"]
+	hourly, _ := evaluate(`generate_time_range_indexes("x-YYYYMMDDHH")`, nil)
+	hourlyText, _ := hourly.(string)
+	isHourly := len(strings.TrimPrefix(hourlyText, "x-")) == 10
+	if behaviour.HourlyIndexesAsDaily == isHourly || (indexes.Caveat != "") != behaviour.HourlyIndexesAsDaily {
+		t.Errorf("generate_time_range_indexes: hourly result %q, caveat %q", hourlyText, indexes.Caveat)
 	}
 }

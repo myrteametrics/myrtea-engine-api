@@ -1,6 +1,10 @@
 package evaluator
 
 import (
+	"strings"
+	"sync"
+
+	"github.com/myrteametrics/myrtea-sdk/v5/expression"
 	"github.com/myrteametrics/myrtea-sdk/v5/utils"
 )
 
@@ -107,7 +111,7 @@ const typedSliceCaveat = "Only accepts a Go-typed list: arrays written in an exp
 // TestLanguageMatchesEvaluation checks it against the evaluation.
 func Language() LanguageDescription {
 	return LanguageDescription{
-		Functions:       languageFunctions(),
+		Functions:       adaptToEngine(languageFunctions(), probeEngine()),
 		InfixOperators:  languageInfixOperators(),
 		PrefixOperators: languagePrefixOperators(),
 		Ternary: OperatorDescription{
@@ -345,13 +349,13 @@ func languageFunctions() []FunctionDescription {
 			Name: "calendar_add_od", Parameters: []ParameterDescription{param("date", TypeDate), param("duration", TypeDuration), optionalParam("calendar", TypeString)},
 			MinArgs: 2, MaxArgs: maxArgs(3), ReturnType: TypeDate,
 			Description: "Adds a duration of open time to a date, using a named calendar or the default one.",
-			Example:     `calendar_add_od(now, "24h", "calendar_name")`,
+			Example:     `calendar_add_od(now, "24h")`,
 		},
 		{
 			Name: "calendar_delay_od", Parameters: []ParameterDescription{param("from", TypeDate), param("to", TypeDate), optionalParam("calendar", TypeString)},
 			MinArgs: 2, MaxArgs: maxArgs(3), ReturnType: TypeNumber,
 			Description: "Returns the milliseconds of open time between two dates, using a named calendar or the default one.",
-			Example:     `calendar_delay_od(startofday, now, "calendar_name")`,
+			Example:     `calendar_delay_od(startofday, now)`,
 		},
 		// Map (expression.LangEvalMap)
 		{
@@ -434,4 +438,70 @@ func PrefixGlobalVariables(globals map[string]interface{}) map[string]interface{
 		prefixed[GlobalVariablePrefix+k] = v
 	}
 	return prefixed
+}
+
+// EngineBehaviour records the behaviours of the expression functions that changed across myrtea-sdk versions,
+// as observed on the engine the API is built with
+type EngineBehaviour struct {
+	// TypedSlicesOnly is true when max, min, sum and average fail on the arrays written in expressions (myrtea-sdk <= v5.4.7)
+	TypedSlicesOnly bool
+	// DayOfMonthIsWeekday is true when extract_from_date(date, "dayOfMonth") returns the weekday (myrtea-sdk <= v5.4.7)
+	DayOfMonthIsWeekday bool
+	// HourlyIndexesAsDaily is true when generate_time_range_indexes takes the hourly templates for daily ones (myrtea-sdk <= v5.4.7)
+	HourlyIndexesAsDaily bool
+}
+
+var (
+	engineBehaviour     EngineBehaviour
+	engineBehaviourOnce sync.Once
+)
+
+// probeEngine evaluates a few expressions once to tell which behaviours the engine has
+func probeEngine() EngineBehaviour {
+	engineBehaviourOnce.Do(func() {
+		evaluate := func(expr string) (interface{}, error) {
+			return expression.LangEval.Evaluate(expr, map[string]interface{}{})
+		}
+
+		_, err := evaluate(`max([1, 2])`)
+		engineBehaviour.TypedSlicesOnly = err != nil
+
+		day, err := evaluate(`extract_from_date("2020-02-08", "dayOfMonth")`) // a Saturday
+		engineBehaviour.DayOfMonthIsWeekday = err != nil || day != 8
+
+		indexes, err := evaluate(`generate_time_range_indexes("x-YYYYMMDDHH")`)
+		text, _ := indexes.(string)
+		engineBehaviour.HourlyIndexesAsDaily = err != nil || len(strings.TrimPrefix(text, "x-")) != len("2006010215")
+	})
+	return engineBehaviour
+}
+
+// adaptToEngine adjusts the descriptions of the functions whose behaviour depends on the myrtea-sdk version
+func adaptToEngine(functions []FunctionDescription, behaviour EngineBehaviour) []FunctionDescription {
+	for i := range functions {
+		f := &functions[i]
+		switch f.Name {
+		case "max", "min", "sum", "average":
+			if !behaviour.TypedSlicesOnly {
+				f.Example = f.Name + "([3, 1, 2])"
+				if f.Name == "max" || f.Name == "min" {
+					f.Description = strings.TrimSuffix(f.Description, ".") + "; numeric strings count as numbers, other strings are compared as text."
+				} else {
+					f.Description = strings.TrimSuffix(f.Description, ".") + "; numeric strings count as numbers."
+				}
+				f.Caveat = "An empty array is an evaluation error."
+			}
+		case "extract_from_date":
+			if !behaviour.DayOfMonthIsWeekday {
+				f.Description = "Returns the \"year\", \"month\", \"day\" (or \"dayOfMonth\"), \"dayOfWeek\" (1 for Monday), \"hour\", \"minute\" or \"second\" of a date."
+				f.Example = `extract_from_date(now, "dayOfWeek")`
+				f.Caveat = ""
+			}
+		case "generate_time_range_indexes":
+			if !behaviour.HourlyIndexesAsDaily {
+				f.Caveat = ""
+			}
+		}
+	}
+	return functions
 }
