@@ -75,8 +75,8 @@ func baseSearchOptions(w http.ResponseWriter, r *http.Request) (history.GetHisto
 //	@Produce		json
 //	@Param			situationid			query	int		false	"situationid"
 //	@Param			situationinstanceid	query	[]int	false	"situationinstanceid"
-//	@Param			maxdate				query	string	false	"time.Time"
-//	@Param			mindate				query	string	false	"time.Time"
+//	@Param			maxdate				query	string	false	"maxdate: RFC3339 date, with or without milliseconds (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
+//	@Param			mindate				query	string	false	"mindate: RFC3339 date, with or without milliseconds (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
 //	@Param includeCalendarStatus query bool false "if true, adds calendar status flags (isNowOutsideCalendar and wereRulesOutsideCalendar)"
 //	@Security		Bearer
 //	@Security		ApiKeyAuth
@@ -130,8 +130,8 @@ func SearchLast(w http.ResponseWriter, r *http.Request) {
 //	@Produce		json
 //	@Param			situationid			query	int		false	"situationid"
 //	@Param			situationinstanceid	query	[]int	false	"situationinstanceid"
-//	@Param			maxdate				query	string	false	"time.Time"
-//	@Param			mindate				query	string	false	"time.Time"
+//	@Param			maxdate				query	string	false	"maxdate: RFC3339 date, with or without milliseconds (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
+//	@Param			mindate				query	string	false	"mindate: RFC3339 date, with or without milliseconds (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
 //	@Param			interval			query	string	true	"year | quarter | month | week | day | hour | minute"
 //	@Param includeCalendarStatus query bool false "if true, adds calendar status flags (isNowOutsideCalendar and wereRulesOutsideCalendar)"
 //	@Security		Bearer
@@ -193,9 +193,9 @@ func SearchLastByInterval(w http.ResponseWriter, r *http.Request) {
 //	@Produce		json
 //	@Param			situationid			query	int		false	"situationid"
 //	@Param			situationinstanceid	query	[]int	false	"situationinstanceid"
-//	@Param			maxdate				query	string	false	"time.Time"
-//	@Param			mindate				query	string	false	"time.Time"
-//	@Param			referencedate		query	string	true	"time.Time"
+//	@Param			maxdate				query	string	false	"maxdate: RFC3339 date, with or without milliseconds (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
+//	@Param			mindate				query	string	false	"mindate: RFC3339 date, with or without milliseconds (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
+//	@Param			referencedate		query	string	true	"referencedate: RFC3339 date, with or without milliseconds (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
 //	@Param			interval			query	string	true	"time.Duration"
 //	@Param includeCalendarStatus query bool false "if true, adds calendar status flags (isNowOutsideCalendar and wereRulesOutsideCalendar)"
 //	@Security		Bearer

@@ -1,6 +1,7 @@
 package httputil
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -157,14 +158,42 @@ func NotImplemented(w http.ResponseWriter, r *http.Request) {
 
 // JSON try to encode an interface and returns it in a specific ResponseWriter (or returns an internal server error)
 func JSON(w http.ResponseWriter, r *http.Request, data interface{}) {
-	OK(w, r)
+	JSONWithStatus(w, r, http.StatusOK, data)
+}
 
-	err := json.NewEncoder(w).Encode(data)
+// JSONWithStatus encodes data and returns it with the given HTTP status.
+// The data is encoded before anything is written, so that an encoding failure is answered
+// with a single APIError and a 500 status, instead of an error appended to a response already sent with status.
+func JSONWithStatus(w http.ResponseWriter, r *http.Request, status int, data interface{}) {
+	body, err := encodeJSON(data)
 	if err != nil {
 		zap.L().Error("Render JSON encode", zap.Error(err))
-		Error(w, r, ErrAPIEncodeJSONBody, err)
+		Error(w, r, errAPIEncodeJSONResponse, err)
 		return
 	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if _, err := w.Write(body); err != nil {
+		zap.L().Error("Render JSON write", zap.Error(err))
+	}
+}
+
+// errAPIEncodeJSONResponse is ErrAPIEncodeJSONBody answered as a server error:
+// a response that cannot be encoded is not the caller's fault
+var errAPIEncodeJSONResponse = func() APIError {
+	apiError := ErrAPIEncodeJSONBody
+	apiError.Status = http.StatusInternalServerError
+	return apiError
+}()
+
+// encodeJSON encodes data exactly as json.NewEncoder(w).Encode(data) writes it (HTML characters escaped, trailing newline)
+func encodeJSON(data interface{}) ([]byte, error) {
+	var buffer bytes.Buffer
+	if err := json.NewEncoder(&buffer).Encode(data); err != nil {
+		return nil, err
+	}
+	return buffer.Bytes(), nil
 }
 
 // Error handles and return an error (JSON format) with corresponding HTTP status
@@ -210,16 +239,19 @@ func Error(w http.ResponseWriter, r *http.Request, apiError APIError, err error)
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(apiError.Status)
-
-	encodeErr := json.NewEncoder(w).Encode(apiError)
+	// Encode before writing the status, so that a failure is not reported after a status already sent
+	body, encodeErr := encodeJSON(apiError)
 	if encodeErr != nil {
 		zap.L().Error("Error JSON encode", zap.Error(encodeErr))
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(apiError.Status)
+	if _, err := w.Write(body); err != nil {
+		zap.L().Error("Error JSON write", zap.Error(err))
+	}
 }
 
 // File handles file responses which allows the download of a filename containing data

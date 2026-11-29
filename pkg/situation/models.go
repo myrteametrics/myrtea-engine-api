@@ -54,12 +54,8 @@ func (s Situation) IsValid() (bool, error) {
 		return false, apierrors.Missing("Facts")
 	}
 
-	// we want to verify, if all parameter's syntaxes are valid
-	for key, value := range s.Parameters {
-		_, err := expression.Process(expression.LangEval, value.(string), map[string]interface{}{})
-		if err != nil {
-			return false, apierrors.Errorf(apierrors.KeyValidationExpressionNotEvaluable, apierrors.Params{"key": key}, "parameters: the value of the key %s could not be evaluated: %w", key, err)
-		}
+	if err := validateParameters(s.Parameters); err != nil {
+		return false, err
 	}
 
 	return true, nil
@@ -113,13 +109,24 @@ func (s TemplateInstance) IsValid() (bool, error) {
 		return false, errNameTooLong
 	}
 
-	// we want to verify, if all parameter's syntaxes are valid
-	for key, value := range s.Parameters {
-		_, err := expression.Process(expression.LangEval, value.(string), map[string]interface{}{})
-		if err != nil {
-			return false, apierrors.Errorf(apierrors.KeyValidationExpressionNotEvaluable, apierrors.Params{"key": key}, "parameters: the value of the key %s could not be evaluated: %w", key, err)
-		}
+	if err := validateParameters(s.Parameters); err != nil {
+		return false, err
 	}
 
 	return true, nil
+}
+
+// validateParameters checks that every parameter value is a string holding an expression that evaluates
+// without variables. The message keeps the form "the value of the key K could not be evaluated" that clients read.
+func validateParameters(parameters map[string]interface{}) error {
+	for key, value := range parameters {
+		expr, ok := value.(string)
+		if !ok {
+			return apierrors.Errorf(apierrors.KeyValidationExpressionNotEvaluable, apierrors.Params{"key": key}, "parameters: the value of the key %s could not be evaluated: it must be a string holding an expression, got %T", key, value)
+		}
+		if _, err := expression.Process(expression.LangEval, expr, map[string]interface{}{}); err != nil {
+			return apierrors.Errorf(apierrors.KeyValidationExpressionNotEvaluable, apierrors.Params{"key": key}, "parameters: the value of the key %s could not be evaluated: %w", key, err)
+		}
+	}
+	return nil
 }
