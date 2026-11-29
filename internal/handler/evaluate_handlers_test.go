@@ -85,6 +85,66 @@ func TestValidateExpressionSyntax(t *testing.T) {
 	}
 }
 
+func TestEvaluateExpression(t *testing.T) {
+	templateGet := permissions.New(permissions.TypeTemplate, permissions.All, permissions.ActionGet)
+
+	req := newRequestWithUser(t, "POST", "/engine/expression/evaluate", `{"expression": "a + 1", "variables": {"a": 2}}`, templateGet)
+	rr := httptest.NewRecorder()
+	http.HandlerFunc(EvaluateExpression).ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("wrong status code: got %v want %v (%s)", rr.Code, http.StatusOK, rr.Body.String())
+	}
+	var response map[string]interface{}
+	decodeSingleJSON(t, rr.Body, &response)
+	if response["body"] != float64(3) {
+		t.Errorf("unexpected body: %v", response)
+	}
+
+	req = newRequestWithUser(t, "POST", "/engine/expression/evaluate", `{"expression": "a + 1"}`)
+	rr = httptest.NewRecorder()
+	http.HandlerFunc(EvaluateExpression).ServeHTTP(rr, req)
+	if rr.Code != http.StatusForbidden {
+		t.Errorf("wrong status code without permission: got %v want %v", rr.Code, http.StatusForbidden)
+	}
+}
+
+func TestEvaluateExpressionErrorsAreASingleDocument(t *testing.T) {
+	templateGet := permissions.New(permissions.TypeTemplate, permissions.All, permissions.ActionGet)
+
+	testCases := []struct {
+		name string
+		body string
+		code int
+	}{
+		{name: "not JSON", body: `{"expression": `, code: httputil.ErrAPIDecodeJSONBody.Code},
+		{name: "missing expression", body: `{"variables": {}}`, code: httputil.ErrAPIMissingParam.Code},
+		{name: "expression not text", body: `{"expression": 1}`, code: httputil.ErrAPIResourceInvalid.Code},
+		{name: "variables not an object", body: `{"expression": "1", "variables": []}`, code: httputil.ErrAPIResourceInvalid.Code},
+		{name: "parse error", body: `{"expression": "a >"}`, code: httputil.ErrAPIResourceInvalid.Code},
+		{name: "evaluation error", body: `{"expression": "a > 1"}`, code: httputil.ErrAPIResourceInvalid.Code},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := newRequestWithUser(t, "POST", "/engine/expression/evaluate", tc.body, templateGet)
+			rr := httptest.NewRecorder()
+			http.HandlerFunc(EvaluateExpression).ServeHTTP(rr, req)
+
+			if rr.Code != http.StatusBadRequest {
+				t.Fatalf("wrong status code: got %v want %v", rr.Code, http.StatusBadRequest)
+			}
+			var apiError httputil.APIError
+			decodeSingleJSON(t, rr.Body, &apiError)
+			if apiError.Status != http.StatusBadRequest || apiError.Code != tc.code {
+				t.Errorf("unexpected error: %+v", apiError)
+			}
+			if tc.code == httputil.ErrAPIResourceInvalid.Code && apiError.Details == "" {
+				t.Errorf("the details of a resource error must be returned: %+v", apiError)
+			}
+		})
+	}
+}
+
 func TestValidateExpressionSyntaxBadRequest(t *testing.T) {
 	for name, body := range map[string]string{
 		"not JSON":            `{"expression": `,

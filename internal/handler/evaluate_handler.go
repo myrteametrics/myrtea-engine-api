@@ -37,25 +37,24 @@ func EvaluateExpression(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Each error ends the request, so that the response holds a single JSON document
 	var request map[string]interface{}
-	var body interface{} = ""
-
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
 		zap.L().Error("Error on unmarshalling evaluation request", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIDecodeJSONBody, err)
-		body = "Error on unmarshalling evaluation request"
+		return
 	}
 
 	exprInterface, ok := request["expression"]
 	if !ok {
-		body = "Missing parameter expression"
 		httputil.Error(w, r, httputil.ErrAPIMissingParam, errors.New("missing parameter: expression"))
+		return
 	}
 	expr, ok := exprInterface.(string)
 	if !ok {
-		body = "Invalid parameter expression"
 		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, errors.New("invalid parameter: expression is not a string"))
+		return
 	}
 
 	varsInterface, ok := request["variables"]
@@ -64,23 +63,18 @@ func EvaluateExpression(w http.ResponseWriter, r *http.Request) {
 	}
 	vars, ok := varsInterface.(map[string]interface{})
 	if !ok {
-		body = "Invalid parameter variables"
 		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, errors.New("Invalid parameter variables"))
+		return
 	}
 
-	if body == "" {
-		body, err = expression.Process(expression.LangEval, expr, vars)
-		if err != nil {
-			zap.L().Error("Error evaluating expression", zap.Error(err), zap.String("expression", expr), zap.Any("variables", vars))
-			body = "Unable to evaluate this expression"
-			httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
-		}
+	body, err := expression.Process(expression.LangEval, expr, vars)
+	if err != nil {
+		zap.L().Error("Error evaluating expression", zap.Error(err), zap.String("expression", expr), zap.Any("variables", vars))
+		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
+		return
 	}
 
-	response := map[string]interface{}{}
-	response["body"] = body
-	httputil.JSON(w, r, response)
-	return
+	httputil.JSON(w, r, map[string]interface{}{"body": body})
 }
 
 // ValidateExpressionSyntax godoc
