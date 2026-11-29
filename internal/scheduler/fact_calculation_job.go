@@ -106,6 +106,10 @@ func (job FactCalculationJob) IsValid() (bool, error) {
 
 // Run contains all the business logic of the job
 func (job FactCalculationJob) Run() {
+	if skipWithoutElasticsearch("fact calculation", job.ScheduleID, job.FactIds) {
+		return
+	}
+
 	if job.From != "" {
 		FactRecalculationJob{
 			FactIds:        job.FactIds,
