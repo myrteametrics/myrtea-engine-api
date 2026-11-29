@@ -339,6 +339,7 @@ func DeleteFact(w http.ResponseWriter, r *http.Request) {
 //	@Success		200	{object}	reader.WidgetData	"Widget Data"
 //	@Failure		400	{object}	httputil.APIError	"Bad Request"
 //	@Deprecated		true
+//	@Failure		503	{object}	httputil.APIError	"Elasticsearch unavailable (code 4001)"
 //	@Router			/engine/facts/{id}/execute [get]
 //
 // Deprecated: Use ExecuteFactOrGetHits instead.
@@ -396,7 +397,7 @@ func ExecuteFact(w http.ResponseWriter, r *http.Request) {
 	data, err := fact.ExecuteFact(t, f, 0, 0, placeholders, nhit, offset, false)
 	if err != nil {
 		zap.L().Error("Cannot execute fact", zap.Error(err))
-		httputil.Error(w, r, httputil.ErrAPIElasticSelectFailed, err)
+		elasticsearchError(w, r, httputil.ErrAPIElasticSelectFailed, err)
 		return
 	}
 
@@ -417,6 +418,7 @@ func ExecuteFact(w http.ResponseWriter, r *http.Request) {
 //	@Security		ApiKeyAuth
 //	@Success		200	{object}	reader.WidgetData	"Widget Data"
 //	@Failure		400	{object}	httputil.APIError	"Bad Request"
+//	@Failure		503	{object}	httputil.APIError	"Elasticsearch unavailable (code 4001)"
 //	@Router			/engine/facts/execute [POST]
 func ExecuteFactOrGetHits(w http.ResponseWriter, r *http.Request) {
 	var request model.FactHitsReq
@@ -525,7 +527,7 @@ func ExecuteFactOrGetHits(w http.ResponseWriter, r *http.Request) {
 	data, err = fact.ExecuteFact(t, f, 0, 0, placeholders, request.Nhit, request.Offset, !*request.Debug)
 	if err != nil {
 		zap.L().Error("Cannot execute fact", zap.Error(err))
-		httputil.Error(w, r, httputil.ErrAPIElasticSelectFailed, err)
+		elasticsearchError(w, r, httputil.ErrAPIElasticSelectFailed, err)
 		return
 	}
 
@@ -549,6 +551,7 @@ func ExecuteFactOrGetHits(w http.ResponseWriter, r *http.Request) {
 //	@Security		ApiKeyAuth
 //	@Success		200	{object}	reader.WidgetData	"Widget Data"
 //	@Failure		400	{object}	httputil.APIError	"Bad Request"
+//	@Failure		503	{object}	httputil.APIError	"Elasticsearch unavailable (code 4001)"
 //	@Router			/engine/facts/build-and-execute [post]
 func BuildAndExecuteFact(w http.ResponseWriter, r *http.Request) {
 
@@ -613,7 +616,7 @@ func BuildAndExecuteFact(w http.ResponseWriter, r *http.Request) {
 	item, err := fact.ExecuteFact(t, newFact, 0, 0, placeholders, nhit, offset, false)
 	if err != nil {
 		zap.L().Error("Cannot execute fact", zap.Error(err))
-		httputil.Error(w, r, httputil.ErrAPIElasticSelectFailed, err)
+		elasticsearchError(w, r, httputil.ErrAPIElasticSelectFailed, err)
 		return
 	}
 
@@ -640,6 +643,7 @@ func BuildAndExecuteFact(w http.ResponseWriter, r *http.Request) {
 //	@Success		200	{object}	reader.WidgetData	"Widget Data"
 //	@Failure		400	{object}	httputil.APIError	"Bad Request"
 //	@Deprecated		true
+//	@Failure		503	{object}	httputil.APIError	"Elasticsearch unavailable (code 4001)"
 //	@Router			/engine/facts/{id}/hits [get]
 //
 // Deprecated: Use ExecuteFactOrGetHits instead.
@@ -784,7 +788,7 @@ func GetFactHits(w http.ResponseWriter, r *http.Request) {
 	data, err = fact.ExecuteFact(t, f, 0, 0, placeholders, nhit, offset, false)
 	if err != nil {
 		zap.L().Error("Cannot execute fact", zap.Error(err))
-		httputil.Error(w, r, httputil.ErrAPIElasticSelectFailed, err)
+		elasticsearchError(w, r, httputil.ErrAPIElasticSelectFailed, err)
 		return
 	}
 

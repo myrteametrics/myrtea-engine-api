@@ -55,13 +55,19 @@ func engineRouter(services Services) http.Handler {
 
 	r.Get("/security/myself", handler.GetUserSelf)
 
+	// status of the dependencies (Elasticsearch availability)
+	r.Get("/status", handler.GetEngineStatus)
+
+	// routes which cannot work without Elasticsearch answer 503 (error code 4001) while it is unavailable
+	requireES := r.With(handler.RequireElasticsearch)
+
 	r.Get("/models", handler.GetModels)
 	r.Get("/models/{id}", handler.GetModel)
-	r.Post("/models", handler.PostModel)
+	requireES.Post("/models", handler.PostModel)
 	r.Post("/models/validate", handler.ValidateModel)
-	r.Put("/models/{id}", handler.PutModel)
-	r.Delete("/models/{id}", handler.DeleteModel)
-	r.Put("/models/update-template/{id}", handler.UpdateModelTemplate)
+	requireES.Put("/models/{id}", handler.PutModel)
+	requireES.Delete("/models/{id}", handler.DeleteModel)
+	requireES.Put("/models/update-template/{id}", handler.UpdateModelTemplate)
 
 	// r.Get("/crons", handler.GetAllCron)
 	// r.Post("/crons/start", handler.StartAllCron)
@@ -76,14 +82,14 @@ func engineRouter(services Services) http.Handler {
 	r.Post("/facts", handler.PostFact)
 	r.Put("/facts/{id}", handler.PutFact)
 	r.Delete("/facts/{id}", handler.DeleteFact)
-	r.Get("/facts/{id}/execute", handler.ExecuteFact) // ?time=2019-05-10T12:00:00.000+02:00 debug=<boolean>
-	r.Post("/facts/execute", handler.ExecuteFactOrGetHits)
-	r.Post("/facts/build-and-execute", handler.BuildAndExecuteFact)
-	r.Get("/facts/{id}/hits", handler.GetFactHits) // ?time=2019-05-10T12:00:00.000 debug=<boolean>
-	r.Get("/facts/{id}/es", handler.FactToESQuery) // Deprecated: use POST /facts/es
+	requireES.Get("/facts/{id}/execute", handler.ExecuteFact) // ?time=2019-05-10T12:00:00.000+02:00 debug=<boolean>
+	requireES.Post("/facts/execute", handler.ExecuteFactOrGetHits)
+	requireES.Post("/facts/build-and-execute", handler.BuildAndExecuteFact)
+	requireES.Get("/facts/{id}/hits", handler.GetFactHits) // ?time=2019-05-10T12:00:00.000 debug=<boolean>
+	r.Get("/facts/{id}/es", handler.FactToESQuery)         // Deprecated: use POST /facts/es
 	r.Post("/facts/es", handler.BuildFactESQuery)
 	r.Post("/facts/es/variables", handler.ScanFactESQueryVariables)
-	r.Post("/facts/streamedexport", handler.ExportFactStreamed)
+	requireES.Post("/facts/streamedexport", handler.ExportFactStreamed)
 
 	r.Get("/situations", handler.GetSituations)
 
@@ -230,7 +236,7 @@ func engineRouter(services Services) http.Handler {
 	r.Get("/exports/{id}", services.ExportHandler.GetExport)
 	r.Get("/exports/{id}/download", services.ExportHandler.DownloadExport)
 	r.Delete("/exports/{id}", services.ExportHandler.DeleteExport)
-	r.Post("/exports/fact", services.ExportHandler.ExportFact)
+	requireES.Post("/exports/fact", services.ExportHandler.ExportFact)
 	r.Post("/exports/custom", services.ExportHandler.ExportCustom)
 
 	r.Get("/variablesconfig", handler.GetVariablesConfig)

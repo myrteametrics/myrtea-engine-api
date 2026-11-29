@@ -225,6 +225,7 @@ func PostElasticSearchConfig(w http.ResponseWriter, r *http.Request) {
 		httputil.Error(w, r, httputil.ErrAPIDBInsertFailed, err)
 		return
 	}
+	reconnectElasticsearch()
 
 	newElasticSearchConfigGet, found, err := esconfig.R().Get(id)
 	if err != nil {
@@ -290,6 +291,7 @@ func PutElasticSearchConfig(w http.ResponseWriter, r *http.Request) {
 		httputil.Error(w, r, httputil.ErrAPIDBUpdateFailed, err)
 		return
 	}
+	reconnectElasticsearch()
 
 	newEsConfig, found, err := esconfig.R().Get(idElasticSearchConfig)
 	if err != nil {
@@ -343,6 +345,7 @@ func DeleteElasticSearchConfig(w http.ResponseWriter, r *http.Request) {
 		httputil.Error(w, r, httputil.ErrAPIDBDeleteFailed, err)
 		return
 	}
+	reconnectElasticsearch()
 
 	httputil.OK(w, r)
 }
