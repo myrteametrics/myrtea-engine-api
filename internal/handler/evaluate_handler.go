@@ -153,7 +153,7 @@ func ScanExpression(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		zap.L().Error("Error on unmarshalling evaluation request", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIDecodeJSONBody, err)
-		body = "Error on unmarshalling evaluation request"
+		return
 	}
 
 	exprInterface, ok := request["expression"]

@@ -242,3 +242,19 @@ func TestScanExpressionRuntimeVariables(t *testing.T) {
 		})
 	}
 }
+
+func TestScanExpressionMalformedRequest(t *testing.T) {
+	templateGet := permissions.New(permissions.TypeTemplate, permissions.All, permissions.ActionGet)
+	req := newRequestWithUser(t, "POST", "/engine/expression/scan", `{"expression": `, templateGet)
+	rr := httptest.NewRecorder()
+	http.HandlerFunc(ScanExpression).ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("wrong status code: got %v want %v", rr.Code, http.StatusBadRequest)
+	}
+	var apiError httputil.APIError
+	decodeSingleJSON(t, rr.Body, &apiError)
+	if apiError.Code != httputil.ErrAPIDecodeJSONBody.Code {
+		t.Errorf("unexpected error %+v", apiError)
+	}
+}
