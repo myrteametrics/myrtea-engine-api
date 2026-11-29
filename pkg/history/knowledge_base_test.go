@@ -143,7 +143,9 @@ func TestBuildKnowledgeBasePreviewErrors(t *testing.T) {
 	if _, err := BuildKnowledgeBasePreview(1, 9, time.Now(), lastFactResults(nil), nil); err == nil {
 		t.Error("an unknown instance must fail")
 	}
-	failing := func(int64, int64, int64) (HistoryFactsV4, bool, error) { return HistoryFactsV4{}, false, errors.New("db") }
+	failing := func(int64, int64, int64) (HistoryFactsV4, bool, error) {
+		return HistoryFactsV4{}, false, errors.New("db")
+	}
 	if _, err := BuildKnowledgeBasePreview(1, 2, time.Now(), failing, nil); err == nil {
 		t.Error("a failing fact read must fail")
 	}
