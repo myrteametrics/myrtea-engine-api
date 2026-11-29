@@ -320,6 +320,7 @@ func engineRouter(services Services) http.Handler {
 		})
 	})
 
+	r.Get("/expression/language", handler.GetExpressionLanguage)
 	r.Post("/expression/validate", handler.ValidateExpressionSyntax)
 	r.Post("/expression/evaluate", handler.EvaluateExpression)
 	r.Post("/expression/scan", handler.ScanExpression)

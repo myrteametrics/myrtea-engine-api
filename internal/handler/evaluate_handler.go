@@ -186,3 +186,23 @@ func ScanExpression(w http.ResponseWriter, r *http.Request) {
 	httputil.JSON(w, r, response)
 	return
 }
+
+// GetExpressionLanguage godoc
+//
+//	@Id				GetExpressionLanguage
+//
+//	@Summary		Describe the expression language
+//	@Description	Describe the expression language as the engine evaluates it, for expression editors: functions
+//	@Description	(parameters, argument counts, return type, caveats), operators with their precedence, constants,
+//	@Description	date keywords with the layout of their value, and the prefix of the global variables.
+//	@Description	maxArgs is null for a function accepting any number of arguments.
+//	@Tags			Expressions
+//	@Produce		json
+//	@Security		Bearer
+//	@Security		ApiKeyAuth
+//	@Success		200	{object}	evaluator.LanguageDescription	"language description"
+//	@Router			/engine/expression/language [get]
+func GetExpressionLanguage(w http.ResponseWriter, r *http.Request) {
+	// The description reads no data: any authenticated user can get it
+	httputil.JSON(w, r, evaluator.Language())
+}

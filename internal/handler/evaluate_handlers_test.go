@@ -164,3 +164,22 @@ func TestValidateExpressionSyntaxBadRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestGetExpressionLanguage(t *testing.T) {
+	// No permission: any authenticated user can read the language description
+	req := newRequestWithUser(t, "GET", "/engine/expression/language", "")
+	rr := httptest.NewRecorder()
+	http.HandlerFunc(GetExpressionLanguage).ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("wrong status code: got %v want %v", rr.Code, http.StatusOK)
+	}
+	var got evaluator.LanguageDescription
+	decodeSingleJSON(t, rr.Body, &got)
+	if !reflect.DeepEqual(got, evaluator.Language()) {
+		t.Errorf("the response is not the language description")
+	}
+	if got.GlobalVariablePrefix != "global_" || len(got.Functions) == 0 {
+		t.Errorf("unexpected description: %+v", got)
+	}
+}
