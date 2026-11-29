@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/myrteametrics/myrtea-engine-api/v5/internal/esstatus"
 	"github.com/myrteametrics/myrtea-sdk/v5/elasticsearch"
 
 	"github.com/myrteametrics/myrtea-sdk/v5/modeler"
@@ -95,6 +96,11 @@ func (logicalIndex *LogicalIndexTimeBased) purge() {
 	if !logicalIndex.Model.ElasticsearchOptions.EnablePurge {
 		return
 	}
+	if !esstatus.M().Available() {
+		zap.L().Info("Skipping the purge of the logical index because Elasticsearch is unavailable",
+			zap.String("logicalIndex", logicalIndex.Name))
+		return
+	}
 
 	var indexStart string
 	var tsStart time.Time
@@ -137,6 +143,7 @@ func (logicalIndex *LogicalIndexTimeBased) putIndexTemplate(name string, indexPa
 	response, err := elasticsearch.C().Indices.PutIndexTemplate(name).Request(req).Do(ctx)
 	if err != nil {
 		zap.L().Error("PutIndexTemplate", zap.Error(err))
+		return
 	}
 	if !response.Acknowledged {
 		zap.L().Error("PutIndexTemplate failed")
@@ -156,8 +163,18 @@ func (logicalIndex *LogicalIndexTimeBased) deleteIndex(index string) {
 	}
 }
 
+// FetchIndices refreshes the list of the live indices. The previous list is kept when Elasticsearch is unavailable
+// or does not answer, so that the facts keep being searched on the known indices.
 func (logicalIndex *LogicalIndexTimeBased) FetchIndices() {
-	indices := logicalIndex.GetAllIndices()
+	if !esstatus.M().Available() {
+		zap.L().Info("Skipping the refresh of the indices of the logical index because Elasticsearch is unavailable",
+			zap.String("logicalIndex", logicalIndex.Name))
+		return
+	}
+	indices, err := logicalIndex.fetchAllIndices()
+	if err != nil {
+		return
+	}
 
 	logicalIndex.mu.Lock()
 	logicalIndex.LiveIndices = indices
@@ -165,12 +182,20 @@ func (logicalIndex *LogicalIndexTimeBased) FetchIndices() {
 }
 
 func (logicalIndex *LogicalIndexTimeBased) GetAllIndices() []string {
+	indices, err := logicalIndex.fetchAllIndices()
+	if err != nil {
+		return make([]string, 0)
+	}
+	return indices
+}
+
+func (logicalIndex *LogicalIndexTimeBased) fetchAllIndices() ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Minute)
 	defer cancel()
 	response, err := elasticsearch.C().Cat.Indices().Index(fmt.Sprintf("%s-*", logicalIndex.Name)).Do(ctx)
 	if err != nil {
 		zap.L().Error("elasticsearchv8 CatIndices", zap.Error(err))
-		return make([]string, 0)
+		return nil, err
 	}
 
 	indices := make([]string, 0)
@@ -180,7 +205,7 @@ func (logicalIndex *LogicalIndexTimeBased) GetAllIndices() []string {
 		}
 	}
 	sort.Strings(indices)
-	return indices
+	return indices, nil
 }
 
 func (logicalIndex *LogicalIndexTimeBased) FindIndices(t time.Time, depthDays int64) ([]string, error) {
