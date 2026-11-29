@@ -103,7 +103,7 @@ ELASTICSEARCH_USERNAME = ""
 ELASTICSEARCH_PASSWORD = ""
 
 # The engine starts and keeps running when Elasticsearch is unreachable: the features depending on it
-# (fact execution, exports, model changes, fact calculation jobs) are disabled until it is reachable again.
+# (fact execution, exports, model template update, fact calculation jobs) are disabled until it is reachable again.
 # Its availability is exposed by GET /api/v5/engine/status.
 
 # Interval between two checks of the Elasticsearch availability

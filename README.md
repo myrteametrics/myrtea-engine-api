@@ -36,8 +36,10 @@ running and only the features depending on it are disabled until it is reachable
 * `GET /api/v5/engine/status` returns its availability:
   `{"elasticsearch": {"available": false, "since": "...", "lastCheck": "...", "lastError": "...", "pendingModels": ["model"]}}`
   (`pendingModels` lists the models whose logical index will be initialised once Elasticsearch is reachable).
-* The routes which need it (fact execution and hits, exports, model creation/update/deletion, job trigger) answer
+* The routes which need it (fact execution and hits, exports, model template update, job trigger) answer
   `503` with the error code `4001`.
+* Models can still be created, updated and deleted (only PostgreSQL is written). As when Elasticsearch is
+  available, the template and indices of a model are only written by the template update or at the next start.
 * The fact calculation, fact recalculation and Elasticsearch document purge jobs, and the logical index crons, skip
   their runs.
 * Changing the Elasticsearch configuration (`/engine/esconfigs`) while it is unavailable rebuilds the client at once.

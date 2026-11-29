@@ -39,7 +39,7 @@ const statusTimeFormat = "2006-01-02T15:04:05.000Z07:00"
 //	@Id				GetEngineStatus
 //
 //	@Summary		Get the status of the engine dependencies
-//	@Description	Returns the availability of Elasticsearch. While it is unavailable, the features depending on it (fact execution, exports, model changes, fact calculation) are disabled and answer 503 with the error code 4001.
+//	@Description	Returns the availability of Elasticsearch. While it is unavailable, the features depending on it (fact execution, exports, model template update, fact calculation) are disabled and answer 503 with the error code 4001.
 //	@Tags			System
 //	@Produce		json
 //	@Security		Bearer

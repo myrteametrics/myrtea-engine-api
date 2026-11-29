@@ -63,10 +63,10 @@ func engineRouter(services Services) http.Handler {
 
 	r.Get("/models", handler.GetModels)
 	r.Get("/models/{id}", handler.GetModel)
-	requireES.Post("/models", handler.PostModel)
+	r.Post("/models", handler.PostModel)
 	r.Post("/models/validate", handler.ValidateModel)
-	requireES.Put("/models/{id}", handler.PutModel)
-	requireES.Delete("/models/{id}", handler.DeleteModel)
+	r.Put("/models/{id}", handler.PutModel)
+	r.Delete("/models/{id}", handler.DeleteModel)
 	requireES.Put("/models/update-template/{id}", handler.UpdateModelTemplate)
 
 	// r.Get("/crons", handler.GetAllCron)

@@ -182,7 +182,6 @@ func ValidateModel(w http.ResponseWriter, r *http.Request) {
 //	@Success		200	{object}	modeler.Model		"Created Model"
 //	@Failure		400	{object}	httputil.APIError	"Bad Request"
 //	@Failure		500	{object}	httputil.APIError	"Internal Server Error"
-//	@Failure		503	{object}	httputil.APIError	"Elasticsearch unavailable (code 4001)"
 //	@Router			/engine/models [post]
 func PostModel(w http.ResponseWriter, r *http.Request) {
 	userCtx, _ := GetUserFromContext(r)
@@ -247,7 +246,6 @@ func PostModel(w http.ResponseWriter, r *http.Request) {
 //	@Success		200	{object}	modeler.Model		"Status OK"
 //	@Failure		400	{object}	httputil.APIError	"Bad Request"
 //	@Failure		500	{object}	httputil.APIError	"Internal Server Error"
-//	@Failure		503	{object}	httputil.APIError	"Elasticsearch unavailable (code 4001)"
 //	@Router			/engine/models/{id} [put]
 func PutModel(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
@@ -314,7 +312,6 @@ func PutModel(w http.ResponseWriter, r *http.Request) {
 //	@Security		ApiKeyAuth
 //	@Success		200	"Status OK"
 //	@Failure		400	{object}	httputil.APIError	"Bad Request"
-//	@Failure		503	{object}	httputil.APIError	"Elasticsearch unavailable (code 4001)"
 //	@Router			/engine/models/{id} [delete]
 func DeleteModel(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
