@@ -14,6 +14,7 @@ import (
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/users"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
+	"github.com/myrteametrics/myrtea-sdk/v5/repositories/variablesconfig"
 )
 
 // newRequestWithUser builds a request carrying a security context with the given permissions
@@ -181,5 +182,63 @@ func TestGetExpressionLanguage(t *testing.T) {
 	}
 	if got.GlobalVariablePrefix != "global_" || len(got.Functions) == 0 {
 		t.Errorf("unexpected description: %+v", got)
+	}
+}
+
+func TestScanExpressionRuntimeVariables(t *testing.T) {
+	defer variablesconfig.ReplaceGlobals(fakeVariablesConfigRepository{globals: map[string]interface{}{"site": "Lyon"}})()
+	templateGet := permissions.New(permissions.TypeTemplate, permissions.All, permissions.ActionGet)
+
+	testCases := []struct {
+		name      string
+		body      string
+		expected  string
+		variables []string
+	}{
+		{
+			name:      "global variable",
+			body:      `{"expression": "\"Site \" + global_site"}`,
+			expected:  "Site Lyon",
+			variables: []string{"global_site"},
+		},
+		{
+			name:      "date keyword is a date",
+			body:      `{"expression": "format_date(startofday, \"15:04\")"}`,
+			expected:  "00:00",
+			variables: []string{"startofday"},
+		},
+		{
+			name:      "given variables take precedence",
+			body:      `{"expression": "now + \" \" + global_site", "variables": {"now": "today", "global_site": "Paris"}}`,
+			expected:  "today Paris",
+			variables: []string{"now", "global_site"},
+		},
+		{
+			name:      "unknown variables keep their placeholder",
+			body:      `{"expression": "\"Hello \" + name"}`,
+			expected:  "Hello {{ name }}",
+			variables: []string{"name"},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := newRequestWithUser(t, "POST", "/engine/expression/scan", tc.body, templateGet)
+			rr := httptest.NewRecorder()
+			http.HandlerFunc(ScanExpression).ServeHTTP(rr, req)
+
+			if rr.Code != http.StatusOK {
+				t.Fatalf("wrong status code: got %v want %v", rr.Code, http.StatusOK)
+			}
+			var got struct {
+				Body      string   `json:"body"`
+				Variables []string `json:"variables"`
+				OK        bool     `json:"ok"`
+			}
+			decodeSingleJSON(t, rr.Body, &got)
+			if !got.OK || got.Body != tc.expected || !reflect.DeepEqual(got.Variables, tc.variables) {
+				t.Errorf("got %+v, want body %q and variables %v", got, tc.expected, tc.variables)
+			}
+		})
 	}
 }

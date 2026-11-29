@@ -8,10 +8,12 @@ import (
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
 	"github.com/myrteametrics/myrtea-sdk/v5/expression"
+	"github.com/myrteametrics/myrtea-sdk/v5/repositories/variablesconfig"
 	"go.uber.org/zap"
 
 	"encoding/json"
 	"errors"
+	"time"
 )
 
 // EvaluateExpression godoc
@@ -123,6 +125,8 @@ func ValidateExpressionSyntax(w http.ResponseWriter, r *http.Request) {
 //
 //	@Summary		ScanExpression an expression with variables
 //	@Description	ScanExpression an expression with variables and return the result
+//	@Description	The date keywords (now, startofday...) and the global variables (global_<key>) are available as at run time,
+//	@Description	the given variables taking precedence; unknown variables are replaced by "{{ name }}".
 //	@Tags			Expressions
 //	@Accept			json
 //	@Produce		json
@@ -171,7 +175,7 @@ func ScanExpression(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if body == "" {
-		foundVariables, body, err = evaluator.ScanExpression(expr, vars, true)
+		foundVariables, body, err = evaluator.ScanExpression(expr, withRuntimeVariables(vars, time.Now()), true)
 		if err != nil {
 			zap.L().Error("Error evaluating expression", zap.Error(err), zap.String("expression", expr), zap.Any("variables", vars))
 			body = err
@@ -205,4 +209,28 @@ func ScanExpression(w http.ResponseWriter, r *http.Request) {
 func GetExpressionLanguage(w http.ResponseWriter, r *http.Request) {
 	// The description reads no data: any authenticated user can get it
 	httputil.JSON(w, r, evaluator.Language())
+}
+
+// withRuntimeVariables returns the variables completed with what the evaluation adds at run time:
+// the date keywords at t and the global variables (global_<key>), the given variables taking precedence.
+// The global variables are left out, with a log, when they cannot be read.
+func withRuntimeVariables(vars map[string]interface{}, t time.Time) map[string]interface{} {
+	completed := make(map[string]interface{}, len(vars))
+
+	if repository := variablesconfig.R(); repository != nil {
+		globals, err := repository.GetAllAsMap()
+		if err != nil {
+			zap.L().Warn("Cannot retrieve global variables", zap.Error(err))
+		}
+		for k, v := range evaluator.PrefixGlobalVariables(globals) {
+			completed[k] = v
+		}
+	}
+	for k, v := range expression.GetDateKeywords(t) {
+		completed[k] = v
+	}
+	for k, v := range vars {
+		completed[k] = v
+	}
+	return completed
 }
