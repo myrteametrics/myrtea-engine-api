@@ -99,6 +99,7 @@ func engineRouter(services Services) http.Handler {
 	r.Get("/situations/{id}/rules", handler.GetSituationRules)
 	r.Put("/situations/{id}/rules", handler.SetSituationRules)
 	r.Get("/situations/{id}/evaluation", handler.GetSituationEvaluation)
+	r.Get("/situations/{id}/knowledge-base", handler.GetSituationKnowledgeBase)
 	r.Get("/situations/{id}/instances", handler.GetSituationTemplateInstances)
 	r.Post("/situations/{id}/instances", handler.PostSituationTemplateInstance)
 	r.Put("/situations/{id}/instances/{instanceid}", handler.PutSituationTemplateInstance)
