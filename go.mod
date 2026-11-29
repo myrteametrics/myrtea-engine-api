@@ -123,3 +123,7 @@ require (
 	golang.org/x/tools v0.53.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261123191846-1e707ab9fbc2 // indirect
 )
+
+// TEMPORARY: build against the local myrtea-sdk branch fix/rule-expression-json.
+// Drop this replace once the SDK is released and the version is bumped.
+replace github.com/myrteametrics/myrtea-sdk/v5 => ../myrtea-sdk-expr
