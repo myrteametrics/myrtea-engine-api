@@ -426,3 +426,12 @@ func languageFunctions() []FunctionDescription {
 		},
 	}
 }
+
+// PrefixGlobalVariables returns the global variables (as stored, without prefix) keyed the way expressions read them
+func PrefixGlobalVariables(globals map[string]interface{}) map[string]interface{} {
+	prefixed := make(map[string]interface{}, len(globals))
+	for k, v := range globals {
+		prefixed[GlobalVariablePrefix+k] = v
+	}
+	return prefixed
+}
