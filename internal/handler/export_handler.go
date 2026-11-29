@@ -396,13 +396,14 @@ func (e *ExportHandler) ExportFact(w http.ResponseWriter, r *http.Request) {
 }
 
 func (e *ExportHandler) handleAddToQueueResponse(w http.ResponseWriter, r *http.Request, status int, item *export.WrapperItem) {
+	var httpStatus int
 	switch status {
 	case export.CodeAdded:
-		w.WriteHeader(http.StatusCreated)
+		httpStatus = http.StatusCreated
 	case export.CodeUserAdded:
-		w.WriteHeader(http.StatusOK)
+		httpStatus = http.StatusOK
 	case export.CodeUserExists:
-		w.WriteHeader(http.StatusConflict)
+		httpStatus = http.StatusConflict
 	case export.CodeQueueFull:
 		httputil.Error(w, r, httputil.ErrAPIQueueFull, fmt.Errorf("export queue is full"))
 		return
@@ -411,7 +412,8 @@ func (e *ExportHandler) handleAddToQueueResponse(w http.ResponseWriter, r *http.
 		return
 	}
 
-	httputil.JSON(w, r, item)
+	// The item is encoded before the status is written, so that an encoding failure gets its own error status
+	httputil.JSONWithStatus(w, r, httpStatus, item)
 }
 
 // ExportCustom godoc
