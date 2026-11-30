@@ -351,6 +351,7 @@ func DeleteModel(w http.ResponseWriter, r *http.Request) {
 //	@Security		ApiKeyAuth
 //	@Success		200	{object}	object
 //	@Failure		400	{object}	httputil.APIError	"Bad Request"
+//	@Failure		503	{object}	httputil.APIError	"Elasticsearch unavailable (code 4001)"
 //	@Router			/engine/models/update-template/{id} [put]
 func UpdateModelTemplate(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
@@ -384,7 +385,7 @@ func UpdateModelTemplate(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		zap.L().Error("Error while creating or updating the template", zap.String("modelid", id), zap.Error(err), zap.String("target template", fmt.Sprintf("template-%s", logicalIndexName)))
-		httputil.Error(w, r, httputil.ErrAPIElasticUpdateTemplate, err)
+		elasticsearchError(w, r, httputil.ErrAPIElasticUpdateTemplate, err)
 		return
 	}
 

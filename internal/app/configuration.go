@@ -59,6 +59,14 @@ var AllowedConfigKey = [][]helpers.ConfigKey{
 		{Type: helpers.StringFlag, Name: "JOB_BOOST_LIFETIME", DefaultValue: "5m", Description: "Time-to-live for boost and revert actions in the BoostManager. Actions older than this duration will be automatically cleaned up."},
 		{Type: helpers.StringFlag, Name: "AGGREGATEINGESTER_QUEUE_BUFFER_SIZE", DefaultValue: "100", Description: "Aggregate ingester queue buffer size"},
 	},
+	// Elasticsearch availability
+	{
+		{Type: helpers.StringFlag, Name: "ELASTICSEARCH_HEALTHCHECK_INTERVAL", DefaultValue: "15s", Description: "Interval between two checks of the Elasticsearch availability (time.Duration)"},
+		{Type: helpers.StringFlag, Name: "ELASTICSEARCH_HEALTHCHECK_TIMEOUT", DefaultValue: "5s", Description: "Timeout of a check of the Elasticsearch availability (time.Duration)"},
+		{Type: helpers.StringFlag, Name: "ELASTICSEARCH_HEALTHCHECK_FAILURE_THRESHOLD", DefaultValue: "2", Description: "Number of consecutive failed checks after which an available Elasticsearch is considered unavailable"},
+		{Type: helpers.StringFlag, Name: "ELASTICSEARCH_DIAL_TIMEOUT", DefaultValue: "5s", Description: "Timeout of the connection to an Elasticsearch node (time.Duration)"},
+		{Type: helpers.StringFlag, Name: "ELASTICSEARCH_INIT_RETRY_MAX_BACKOFF", DefaultValue: "2m", Description: "Maximum delay between two attempts to initialise the logical indices of the models when Elasticsearch is reachable but the initialisation fails (time.Duration)"},
+	},
 }
 
 func InitConfiguration() {
