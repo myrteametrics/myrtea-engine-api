@@ -18,7 +18,7 @@ require (
 	github.com/jmoiron/sqlx v1.4.0
 	github.com/json-iterator/go v1.1.12
 	github.com/lib/pq v1.12.3
-	github.com/myrteametrics/myrtea-sdk/v5 v5.4.7
+	github.com/myrteametrics/myrtea-sdk/v5 v5.4.8-0.20261129183940-674e956a32b1
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/prometheus/client_golang v1.25.0
 	github.com/robfig/cron/v3 v3.0.1
@@ -123,7 +123,3 @@ require (
 	golang.org/x/tools v0.53.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261123191846-1e707ab9fbc2 // indirect
 )
-
-// TEMPORARY: build against the local myrtea-sdk branch fix/rule-expression-json.
-// Drop this replace once the SDK is released and the version is bumped.
-replace github.com/myrteametrics/myrtea-sdk/v5 => ../myrtea-sdk-expr
