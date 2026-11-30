@@ -329,7 +329,7 @@ func DeleteFact(w http.ResponseWriter, r *http.Request) {
 //	@Produce		json
 //	@Param			id				path	int		true	"Fact ID"
 //	@Param			byName			query	string	false	"Find fact by it's name"
-//	@Param			time			query	string	false	"Timestamp used for the fact execution"
+//	@Param			time			query	string	false	"Timestamp used for the fact execution: RFC3339 date, with or without milliseconds (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
 //	@Param			nhit			query	int		false	"Hit per page"
 //	@Param			offset			query	int		false	"Offset number"
 //	@Param			placeholders	query	string	false	"Placeholders (format: key1:value1,key2:value2)"
@@ -540,7 +540,7 @@ func ExecuteFactOrGetHits(w http.ResponseWriter, r *http.Request) {
 //	@Consumme		json
 //	@Produce		json
 //	@Param			fact			body	engine.Fact	true	"Fact definition (json)"
-//	@Param			time			query	string		true	"Timestamp used for the fact execution"
+//	@Param			time			query	string		true	"Timestamp used for the fact execution (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
 //	@Param			nhit			query	int			false	"Hit per page"
 //	@Param			offset			query	int			false	"Offset number"
 //	@Param			placeholders	query	string		false	"Placeholders (format key1:value1,key2:value2)"
@@ -629,7 +629,7 @@ func BuildAndExecuteFact(w http.ResponseWriter, r *http.Request) {
 //	@Tags			Facts
 //	@Produce		json
 //	@Param			id					path	string	true	"Fact ID"
-//	@Param			time				query	string	true	"Timestamp used for the fact execution"
+//	@Param			time				query	string	true	"Timestamp used for the fact execution (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
 //	@Param			nhit				query	int		false	"Hit per page"
 //	@Param			offset				query	int		false	"Offset number"
 //	@Param			situationId			query	string	false	"Situation Id, necessary if the fact is template"
@@ -803,7 +803,7 @@ func GetFactHits(w http.ResponseWriter, r *http.Request) {
 //	@Param			byName			query	string	false	"Find fact by it's name"
 //	@Param			situationid		query	int	false	"Optional SituationID"
 //	@Param			instanceid		query	int	false	"Optional InstanceID"
-//	@Param			time			query	string	true	"Timestamp used for the fact execution"
+//	@Param			time			query	string	true	"Timestamp used for the fact execution (2006-01-02T15:04:05.000Z07:00); URL-encode the + of an offset as %2B"
 //	@Param			nhit			query	int		false	"Hit per page"
 //	@Param			offset			query	int		false	"Offset number"
 //	@Param			placeholders	query	string	false	"Placeholders (format: key1:value1,key2:value2)"
@@ -940,7 +940,7 @@ func BuildFactESQuery(w http.ResponseWriter, r *http.Request) {
 //
 //	@Summary		List the variables a fact definition needs to build its Elasticsearch query
 //	@Description	List the variables read by the condition of a fact definition and resolved neither by the date keywords,
-//	@Description	the global variables nor factParameters.
+//	@Description	the global variables (global_<key>) nor factParameters.
 //	@Tags			Facts
 //	@Accept			json
 //	@Produce		json
@@ -963,9 +963,10 @@ func ScanFactESQueryVariables(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Same precedence as the expression evaluation: global variables, then date keywords, then the fact parameters
+	// Same precedence as the expression evaluation: global variables (read as global_<key>),
+	// then date keywords, then the fact parameters
 	known := make(map[string]interface{}, len(globals)+len(request.FactParams))
-	for k, v := range globals {
+	for k, v := range evaluator.PrefixGlobalVariables(globals) {
 		known[k] = v
 	}
 	for k, v := range expression.GetDateKeywords(*request.Time) {

@@ -16,7 +16,7 @@ func shouldParseForEvaluation(translateOpt ...bool) bool {
 	return true
 }
 
-// evalParameters evaluates the parameters of a situation instance using gval
+// evalParameters evaluates the parameters of a situation instance using gval; values that are not strings are kept as is
 func evalParameters(m map[string]interface{}, ts time.Time) {
 
 	variable := make(map[string]interface{})
@@ -24,7 +24,14 @@ func evalParameters(m map[string]interface{}, ts time.Time) {
 		variable[key] = value
 	}
 	for key, value := range m {
-		translate, err := expression.Process(expression.LangEval, value.(string), variable)
+		expr, ok := value.(string)
+		if !ok {
+			// Only strings hold expressions: another value (which the API refuses to save) is kept as is,
+			// so that a stored configuration holding one still loads
+			zap.L().Debug("Parameter value is not an expression, kept as is", zap.String("key", key), zap.Any("value", value))
+			continue
+		}
+		translate, err := expression.Process(expression.LangEval, expr, variable)
 
 		if err != nil {
 			zap.L().Error("Error: Unrecognized global variable in this parameter", zap.Any("key", key),
