@@ -1,12 +1,13 @@
 package users
 
 import (
-	"errors"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/roles"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 
 	"github.com/google/uuid"
 )
@@ -22,20 +23,35 @@ type User struct {
 	Phone     string    `json:"phone" db:"phone"`
 }
 
+// FieldMaxLength is the maximum number of characters of the login, names, email and phone of a user (varchar(100) in database)
+const FieldMaxLength = 100
+
 // IsValid checks if an user is valid and has no missing mandatory fields
 // * Login must not be empty
 // * Login must not be shorter than 3 characters
 // * Role must not be empty (or 0 value)
 // * LastName must not be empty
+// * Login, LastName, FirstName, Email and Phone must not exceed FieldMaxLength characters
 func (user *User) IsValid() (bool, error) {
 	if user.Login == "" {
-		return false, errors.New("missing Login")
+		return false, apierrors.Missing("Login")
 	}
 	if len(user.Login) < 3 {
-		return false, errors.New("login is too short (less than 3 charaters)")
+		return false, apierrors.TooShort("login", 3)
 	}
 	if user.LastName == "" {
-		return false, errors.New("missing Lastname")
+		return false, apierrors.Missing("Lastname")
+	}
+	for _, field := range []struct{ name, value string }{
+		{"login", user.Login},
+		{"lastName", user.LastName},
+		{"firstName", user.FirstName},
+		{"email", user.Email},
+		{"phone", user.Phone},
+	} {
+		if utf8.RuneCountInString(field.value) > FieldMaxLength {
+			return false, apierrors.TooLong(field.name, FieldMaxLength)
+		}
 	}
 	return true, nil
 }
@@ -56,12 +72,18 @@ func (user *UserWithPassword) IsValid() (bool, error) {
 		return false, err
 	}
 	if user.Password == "" {
-		return false, errors.New("missing Password")
+		return false, apierrors.Missing("Password")
 	}
 	if len(user.Password) < 6 {
-		return false, errors.New("password is too short (less than 6 characters)")
+		return false, apierrors.TooShort("password", 6)
 	}
 	return true, nil
+}
+
+// UserWithRoles is a user along with its roles, as returned by the users administration endpoints
+type UserWithRoles struct {
+	User
+	Roles []roles.Role `json:"roles"`
 }
 
 type UserWithPermissions struct {

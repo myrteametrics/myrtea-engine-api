@@ -2,11 +2,13 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"sort"
 	"strconv"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/config/connectorconfig"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
 
 	"github.com/go-chi/chi/v5"
@@ -28,6 +30,12 @@ import (
 //	@Failure		500	{object}	httputil.APIError		"Internal Server Error"
 //	@Router			/engine/connectorconfigs [get]
 func GetConnectorConfigs(w http.ResponseWriter, r *http.Request) {
+	userCtx, _ := GetUserFromContext(r)
+	if !userCtx.HasPermission(permissions.New(permissions.TypeConfig, permissions.All, permissions.ActionList)) {
+		httputil.Error(w, r, httputil.ErrAPISecurityNoPermissions, errors.New("missing permission"))
+		return
+	}
+
 	connectorConfigs, err := connectorconfig.R().GetAll()
 	if err != nil {
 		zap.L().Error("Error getting connectorConfigs", zap.Error(err))
@@ -62,6 +70,12 @@ func GetConnectorConfigs(w http.ResponseWriter, r *http.Request) {
 //	@Failure		400	{object}	httputil.APIError		"Bad Request"
 //	@Router			/engine/connectorconfigs/{id} [get]
 func GetConnectorConfig(w http.ResponseWriter, r *http.Request) {
+	userCtx, _ := GetUserFromContext(r)
+	if !userCtx.HasPermission(permissions.New(permissions.TypeConfig, permissions.All, permissions.ActionGet)) {
+		httputil.Error(w, r, httputil.ErrAPISecurityNoPermissions, errors.New("missing permission"))
+		return
+	}
+
 	id := chi.URLParam(r, "id")
 	idConnectorConfig, err := strconv.ParseInt(id, 10, 64)
 
@@ -104,6 +118,12 @@ func GetConnectorConfig(w http.ResponseWriter, r *http.Request) {
 //	@Failure		500	{object}	httputil.APIError		"Internal Server Error"
 //	@Router			/engine/connectorconfigs [post]
 func PostConnectorConfig(w http.ResponseWriter, r *http.Request) {
+	userCtx, _ := GetUserFromContext(r)
+	if !userCtx.HasPermission(permissions.New(permissions.TypeConfig, permissions.All, permissions.ActionCreate)) {
+		httputil.Error(w, r, httputil.ErrAPISecurityNoPermissions, errors.New("missing permission"))
+		return
+	}
+
 	var newExternalConfig model.ConnectorConfig
 	err := json.NewDecoder(r.Body).Decode(&newExternalConfig)
 	if err != nil {
@@ -152,6 +172,12 @@ func PostConnectorConfig(w http.ResponseWriter, r *http.Request) {
 //	@Failure		500	{object}	httputil.APIError		"Internal Server Error"
 //	@Router			/engine/connectorconfigs/{name} [put]
 func PutConnectorConfig(w http.ResponseWriter, r *http.Request) {
+	userCtx, _ := GetUserFromContext(r)
+	if !userCtx.HasPermission(permissions.New(permissions.TypeConfig, permissions.All, permissions.ActionUpdate)) {
+		httputil.Error(w, r, httputil.ErrAPISecurityNoPermissions, errors.New("missing permission"))
+		return
+	}
+
 	id := chi.URLParam(r, "id")
 	idConnectorConfig, err := strconv.ParseInt(id, 10, 64)
 
@@ -207,6 +233,12 @@ func PutConnectorConfig(w http.ResponseWriter, r *http.Request) {
 //	@Failure		400	{object}	httputil.APIError	"Bad Request"
 //	@Router			/engine/connectorconfigs/{name} [delete]
 func DeleteConnectorConfig(w http.ResponseWriter, r *http.Request) {
+	userCtx, _ := GetUserFromContext(r)
+	if !userCtx.HasPermission(permissions.New(permissions.TypeConfig, permissions.All, permissions.ActionDelete)) {
+		httputil.Error(w, r, httputil.ErrAPISecurityNoPermissions, errors.New("missing permission"))
+		return
+	}
+
 	id := chi.URLParam(r, "id")
 	idConnectorConfig, err := strconv.ParseInt(id, 10, 64)
 

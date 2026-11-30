@@ -3,6 +3,7 @@ package apikey
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -255,7 +256,7 @@ func (r *PostgresRepository) scan(rows *sql.Rows) (APIKey, error) {
 		&apiKey.CreatedBy,
 	)
 	if err != nil {
-		return APIKey{}, errors.New("couldn't scan the retrieved data: " + err.Error())
+		return APIKey{}, fmt.Errorf("couldn't scan the retrieved data: %w", err)
 	}
 	return apiKey, nil
 }

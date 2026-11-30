@@ -2,11 +2,16 @@ package situation
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
+	"unicode/utf8"
 
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-sdk/v5/expression"
 )
+
+// NameMaxLength is the maximum number of characters of a situation or template instance name (varchar(100) in database)
+const NameMaxLength = 100
+
+var errNameTooLong = apierrors.TooLong("name", NameMaxLength)
 
 // Situation is a struct used to represent a situation (or an ensemble of fact)
 type Situation struct {
@@ -37,20 +42,23 @@ type ExpressionFact struct {
 // IsValid checks if an situation definition is valid and has no missing mandatory fields
 func (s Situation) IsValid() (bool, error) {
 	if s.Name == "" {
-		return false, errors.New("missing Name")
+		return false, apierrors.Missing("Name")
+	}
+	if utf8.RuneCountInString(s.Name) > NameMaxLength {
+		return false, errNameTooLong
 	}
 	if s.Facts == nil {
-		return false, errors.New("missing Facts")
+		return false, apierrors.Missing("Facts")
 	}
 	if len(s.Facts) <= 0 {
-		return false, errors.New("missing Facts")
+		return false, apierrors.Missing("Facts")
 	}
 
 	// we want to verify, if all parameter's syntaxes are valid
 	for key, value := range s.Parameters {
 		_, err := expression.Process(expression.LangEval, value.(string), map[string]interface{}{})
 		if err != nil {
-			return false, fmt.Errorf("parameters: the value of the key %s could not be evaluated: %s", key, err.Error())
+			return false, apierrors.Errorf(apierrors.KeyValidationExpressionNotEvaluable, apierrors.Params{"key": key}, "parameters: the value of the key %s could not be evaluated: %w", key, err)
 		}
 	}
 
@@ -99,14 +107,17 @@ type SituationWithInstances struct {
 // IsValid checks if an situation template definition is valid and has no missing mandatory fields
 func (s TemplateInstance) IsValid() (bool, error) {
 	if s.Name == "" {
-		return false, errors.New("missing Name")
+		return false, apierrors.Missing("Name")
+	}
+	if utf8.RuneCountInString(s.Name) > NameMaxLength {
+		return false, errNameTooLong
 	}
 
 	// we want to verify, if all parameter's syntaxes are valid
 	for key, value := range s.Parameters {
 		_, err := expression.Process(expression.LangEval, value.(string), map[string]interface{}{})
 		if err != nil {
-			return false, fmt.Errorf("parameters: the value of the key %s could not be evaluated: %s", key, err.Error())
+			return false, apierrors.Errorf(apierrors.KeyValidationExpressionNotEvaluable, apierrors.Params{"key": key}, "parameters: the value of the key %s could not be evaluated: %w", key, err)
 		}
 	}
 

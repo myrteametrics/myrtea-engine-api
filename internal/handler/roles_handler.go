@@ -7,8 +7,10 @@ import (
 	"sort"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/dbutils"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	roles2 "github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/roles"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
 
 	"github.com/google/uuid"
@@ -120,11 +122,12 @@ func ValidateRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// if ok, err := newRole.IsValid(); !ok {
-	// 	zap.L().Warn("Role is not valid", zap.Error(err))
-	// 	render.Error(w, r, render.ErrAPIResourceInvalid, err)
-	// 	return
-	// }
+	newRole.Normalize()
+	if ok, err := newRole.IsValid(); !ok {
+		zap.L().Warn("Role is not valid", zap.Error(err))
+		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
+		return
+	}
 
 	httputil.JSON(w, r, newRole)
 }
@@ -160,11 +163,12 @@ func PostRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// if ok, err := newRole.IsValid(); !ok {
-	// 	zap.L().Warn("Role is not valid", zap.Error(err))
-	// 	render.Error(w, r, render.ErrAPIResourceInvalid, err)
-	// 	return
-	// }
+	newRole.Normalize()
+	if ok, err := newRole.IsValid(); !ok {
+		zap.L().Warn("Role is not valid", zap.Error(err))
+		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
+		return
+	}
 
 	roleID, err := roles2.R().Create(newRole)
 	if err != nil {
@@ -229,11 +233,12 @@ func PutRole(w http.ResponseWriter, r *http.Request) {
 	}
 	newRole.ID = roleID
 
-	// if ok, err := newRole.IsValid(); !ok {
-	// 	zap.L().Warn("Role is not valid", zap.Error(err))
-	// 	render.Error(w, r, render.ErrAPIResourceInvalid, err)
-	// 	return
-	// }
+	newRole.Normalize()
+	if ok, err := newRole.IsValid(); !ok {
+		zap.L().Warn("Role is not valid", zap.Error(err))
+		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
+		return
+	}
 
 	err = roles2.R().Update(newRole)
 	if err != nil {
@@ -289,12 +294,29 @@ func DeleteRole(w http.ResponseWriter, r *http.Request) {
 
 	err = roles2.R().Delete(roleID)
 	if err != nil {
+		if pqErr := dbutils.ForeignKeyViolation(err); pqErr != nil {
+			zap.L().Warn("Cannot delete role still in use", zap.String("table", pqErr.Table), zap.Error(err))
+			httputil.Error(w, r, httputil.ErrAPIResourceInvalid, roleInUseError(pqErr.Table))
+			return
+		}
 		zap.L().Error("Cannot delete role", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIDBDeleteFailed, err)
 		return
 	}
 
 	httputil.OK(w, r)
+}
+
+// roleInUseError returns the error explaining why a role cannot be deleted, from the table still referencing it
+func roleInUseError(table string) error {
+	switch table {
+	case "users_roles_v4":
+		return apierrors.New(apierrors.KeyRoleInUseByUser, nil, "role is still assigned to at least one user, remove it from these users first")
+	case "api_keys_v1":
+		return apierrors.New(apierrors.KeyRoleInUseByAPIKey, nil, "role is still used by at least one API key, delete these API keys first")
+	default:
+		return apierrors.New(apierrors.KeyRoleInUse, nil, "role is still used by other resources")
+	}
 }
 
 // SetRolePermissions godoc

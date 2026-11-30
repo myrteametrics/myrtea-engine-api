@@ -18,6 +18,7 @@ type Repository interface {
 	GetAll() ([]Role, error)
 
 	GetAllForUser(userUUID uuid.UUID) ([]Role, error)
+	GetAllByUser() (map[uuid.UUID][]Role, error)
 
 	SetRolePermissions(roleUUID uuid.UUID, permissionUUIDs []uuid.UUID) error
 }

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -120,12 +121,12 @@ func (r *PostgresRepository) UpdateComment(dbClient *sqlx.DB, id int64, comment 
 
 	res, err := r.conn.NamedExec(query, params)
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 
 	i, err := res.RowsAffected()
 	if err != nil {
-		return errors.New("error with the affected res:" + err.Error())
+		return fmt.Errorf("error with the affected res:%w", err)
 	}
 	if i != 1 {
 		return errors.New("no row inserted (or multiple row inserted) instead of 1 row")
@@ -172,12 +173,12 @@ func (r *PostgresRepository) Update(tx *sqlx.Tx, id int64, issue model.Issue, us
 	}
 
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 
 	i, err := res.RowsAffected()
 	if err != nil {
-		return errors.New("error with the affected res:" + err.Error())
+		return fmt.Errorf("error with the affected res:%w", err)
 	}
 	if i != 1 {
 		return errors.New("no row inserted (or multiple row inserted) instead of 1 row")
@@ -201,7 +202,7 @@ func (r *PostgresRepository) GetOpenAndDraftIssuesByKey(key string) (map[int64]m
 		"states": pq.Array([]string{model.Open.String(), model.Draft.String()}),
 	})
 	if err != nil {
-		return nil, errors.New("couldn't retrieve the issues with key and first situation date: " + err.Error())
+		return nil, fmt.Errorf("couldn't retrieve the issues with key and first situation date: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -241,7 +242,7 @@ func (r *PostgresRepository) GetCloseToTimeoutByKey(key string, firstSituationTS
 		}),
 	})
 	if err != nil {
-		return nil, errors.New("couldn't retrieve the issues with key and first situation date: " + err.Error())
+		return nil, fmt.Errorf("couldn't retrieve the issues with key and first situation date: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -329,12 +330,12 @@ func (r *PostgresRepository) ChangeState(key string, fromStates []model.IssueSta
 	res, err = r.conn.NamedExec(query, params)
 
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 
 	_, err = res.RowsAffected()
 	if err != nil {
-		return errors.New("error with the affected res:" + err.Error())
+		return fmt.Errorf("error with the affected res:%w", err)
 	}
 	return nil
 }
@@ -366,12 +367,12 @@ func (r *PostgresRepository) ChangeStateBetweenDates(key string, fromStates []mo
 	res, err = r.conn.NamedExec(query, params)
 
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 
 	_, err = res.RowsAffected()
 	if err != nil {
-		return errors.New("error with the affected res:" + err.Error())
+		return fmt.Errorf("error with the affected res:%w", err)
 	}
 	return nil
 }
@@ -447,7 +448,7 @@ func (r *PostgresRepository) GetByStates(issueStates []string) (map[int64]model.
 	rows, err := r.conn.NamedQuery(query, params)
 	if err != nil {
 		zap.L().Error("Couldn't retrieve the issues states and groups ", zap.Error(err))
-		return nil, errors.New("couldn't retrieve the issues from situation id " + err.Error())
+		return nil, fmt.Errorf("couldn't retrieve the issues from situation id %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -483,7 +484,7 @@ func (r *PostgresRepository) GetByStatesBySituationIDs(issueStates []string, sit
 	rows, err := r.conn.NamedQuery(query, params)
 	if err != nil {
 		zap.L().Error("Couldn't retrieve the issues states and groups ", zap.Error(err))
-		return nil, errors.New("couldn't retrieve the issues from situation id " + err.Error())
+		return nil, fmt.Errorf("couldn't retrieve the issues from situation id %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {

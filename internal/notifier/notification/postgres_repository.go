@@ -2,6 +2,7 @@ package notification
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/dbutils"
@@ -64,7 +65,7 @@ func (r *PostgresRepository) Get(id int64, userLogin string) (Notification, erro
 
 	rows, err := getStatement.RunWith(r.conn.DB).Query()
 	if err != nil {
-		return nil, errors.New("couldn't retrieve any notification with this id. The query is equal to: " + err.Error())
+		return nil, fmt.Errorf("couldn't retrieve any notification with this id. The query is equal to: %w", err)
 	}
 	defer rows.Close()
 
@@ -76,7 +77,7 @@ func (r *PostgresRepository) Get(id int64, userLogin string) (Notification, erro
 
 		err = rows.Scan(&id, &data, &isRead, &notifType)
 		if err != nil {
-			return nil, errors.New("couldn't retrieve any notification. The query is equal to: " + err.Error())
+			return nil, fmt.Errorf("couldn't retrieve any notification. The query is equal to: %w", err)
 		}
 
 		t, ok := H().notificationTypes[notifType]
@@ -118,7 +119,7 @@ func (r *PostgresRepository) GetAll(queryOptionnal dbutils.DBQueryOptionnal, use
 
 	rows, err := getStatement.RunWith(r.conn.DB).Query()
 	if err != nil {
-		return nil, errors.New("couldn't retrieve any notification with these roles. The query is equal to: " + err.Error())
+		return nil, fmt.Errorf("couldn't retrieve any notification with these roles. The query is equal to: %w", err)
 	}
 	defer rows.Close()
 
@@ -132,7 +133,7 @@ func (r *PostgresRepository) GetAll(queryOptionnal dbutils.DBQueryOptionnal, use
 
 		err = rows.Scan(&id, &data, &isRead, &notifType)
 		if err != nil {
-			return nil, errors.New("couldn't scan the notification data:" + err.Error())
+			return nil, fmt.Errorf("couldn't scan the notification data:%w", err)
 		}
 
 		t, ok := H().notificationTypes[notifType]
@@ -148,7 +149,7 @@ func (r *PostgresRepository) GetAll(queryOptionnal dbutils.DBQueryOptionnal, use
 		notifications = append(notifications, instance)
 	}
 	if err != nil {
-		return nil, errors.New("deformed Data " + err.Error())
+		return nil, fmt.Errorf("deformed Data %w", err)
 	}
 	return notifications, nil
 }

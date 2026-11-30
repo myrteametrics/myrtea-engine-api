@@ -3,6 +3,8 @@ package confighistory
 import (
 	"errors"
 	"time"
+
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 )
 
 // ConfigHistory represents a history entry for configuration changes
@@ -31,10 +33,10 @@ func (ch *ConfigHistory) IsValid() (bool, error) {
 		return false, errors.New("missing or invalid ID")
 	}
 	if ch.Type == "" {
-		return false, errors.New("missing Type")
+		return false, apierrors.Missing("Type")
 	}
 	if ch.User == "" {
-		return false, errors.New("missing User")
+		return false, apierrors.Missing("User")
 	}
 	return true, nil
 }

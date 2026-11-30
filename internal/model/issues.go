@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
+	"unicode/utf8"
+
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 )
 
 // Action object that represents the actions to be taken for an Issue
@@ -25,10 +28,31 @@ func NewAction(id int64, name string, description string, rootCauseID int64) Act
 	}
 }
 
+const (
+	// NameMaxLength is the maximum number of characters of an action or root cause name (varchar(100) in database)
+	NameMaxLength = 100
+	// DescriptionMaxLength is the maximum number of characters of an action or root cause description (varchar(500) in database)
+	DescriptionMaxLength = 500
+)
+
+// checkNameAndDescriptionLength checks the length of the name and description of an action or root cause
+func checkNameAndDescriptionLength(name string, description string) (bool, error) {
+	if utf8.RuneCountInString(name) > NameMaxLength {
+		return false, apierrors.TooLong("name", NameMaxLength)
+	}
+	if utf8.RuneCountInString(description) > DescriptionMaxLength {
+		return false, apierrors.TooLong("description", DescriptionMaxLength)
+	}
+	return true, nil
+}
+
 // IsValid checks if an action definition is valid and has no missing mandatory fields
 func (action *Action) IsValid() (bool, error) {
 	if action.Name == "" {
-		return false, errors.New("missing Name")
+		return false, apierrors.Missing("Name")
+	}
+	if ok, err := checkNameAndDescriptionLength(action.Name, action.Description); !ok {
+		return false, err
 	}
 	if action.RootCauseID == 0 {
 		return false, errors.New("missing RootCauseID (or 0 value)")
@@ -59,7 +83,10 @@ func NewRootCause(id int64, name string, description string, situationID int64, 
 // IsValid checks if a rootcause definition is valid and has no missing mandatory fields
 func (rootcause *RootCause) IsValid() (bool, error) {
 	if rootcause.Name == "" {
-		return false, errors.New("missing Name")
+		return false, apierrors.Missing("Name")
+	}
+	if ok, err := checkNameAndDescriptionLength(rootcause.Name, rootcause.Description); !ok {
+		return false, err
 	}
 	if rootcause.SituationID == 0 {
 		return false, errors.New("missing SituationID (or 0 value)")

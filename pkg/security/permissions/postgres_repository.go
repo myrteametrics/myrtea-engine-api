@@ -3,6 +3,7 @@ package permissions
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
@@ -181,7 +182,7 @@ func (r *PostgresRepository) scan(rows *sql.Rows) (Permission, error) {
 	permission := Permission{}
 	err := rows.Scan(&permission.ID, &permission.ResourceType, &permission.ResourceID, &permission.Action)
 	if err != nil {
-		return Permission{}, errors.New("couldn't scan the retrieved data: " + err.Error())
+		return Permission{}, fmt.Errorf("couldn't scan the retrieved data: %w", err)
 	}
 	return permission, nil
 }
