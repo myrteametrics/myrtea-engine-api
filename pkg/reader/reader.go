@@ -55,13 +55,14 @@ type ItemAgg struct {
 }
 
 // EnrichWithTotalHits enrich an Item with a new key doc_count giving the total number of hits
+// A user-defined aggregation named doc_count takes precedence and is never overwritten
 func EnrichWithTotalHits(item *Item, totalHits int64) *Item {
-	itemAgg := &ItemAgg{}
-	itemAgg.Value = totalHits
 	if item.Aggs == nil {
 		item.Aggs = make(map[string]*ItemAgg)
 	}
-	item.Aggs["doc_count"] = itemAgg
+	if _, exists := item.Aggs["doc_count"]; !exists {
+		item.Aggs["doc_count"] = &ItemAgg{Value: totalHits}
+	}
 	return item
 }
 
