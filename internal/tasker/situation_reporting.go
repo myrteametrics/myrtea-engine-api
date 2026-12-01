@@ -1,11 +1,15 @@
 package tasker
 
 import (
+	"bytes"
+	stdcontext "context"
 	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/spf13/viper"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils/emailutils"
 	email2 "github.com/myrteametrics/myrtea-engine-api/v5/pkg/email"
@@ -207,6 +211,10 @@ func (task SituationReportingTask) Perform(key string, context ContextData) erro
 	}
 	zap.L().Debug("BuildMessageBody()", zap.Any("situationData", situationData))
 
+	// The attachment is sent inside the email, so it is necessarily held in memory: its size is capped
+	// to avoid exhausting the engine memory with a fact returning too many documents
+	maxAttachmentSize := viper.GetInt64("SITUATION_REPORTING_ATTACHMENT_MAX_SIZE_MB") * 1024 * 1024
+
 	attachments := make([]email2.MessageAttachment, 0)
 	for i, attachmentFactID := range task.AttachmentFactIDs {
 		f, found, err := fact.R().Get(attachmentFactID)
@@ -214,15 +222,18 @@ func (task SituationReportingTask) Perform(key string, context ContextData) erro
 			return err
 		}
 		if !found {
-			return err
+			return fmt.Errorf("attachment fact with id %d not found", attachmentFactID)
 		}
 
-		fullHits, err := export.ExportFactHitsFull(f)
-		if err != nil {
-			return err
+		csvAttachment := new(bytes.Buffer)
+		rowCount, err := export.ExportFactHitsToCSV(stdcontext.Background(), f, csvAttachment,
+			export.CSVParameters{Columns: task.Columns, Separator: string(task.Separator)}, maxAttachmentSize)
+		if errors.Is(err, export.ErrSizeLimitExceeded) {
+			zap.L().Error("SituationReportingTask attachment is too large, email not sent",
+				zap.String("key", key), zap.Int64("factID", attachmentFactID),
+				zap.Int64("maxSizeMB", viper.GetInt64("SITUATION_REPORTING_ATTACHMENT_MAX_SIZE_MB")))
+			return fmt.Errorf("attachment of fact %d exceeds %d MB: %w", attachmentFactID, viper.GetInt64("SITUATION_REPORTING_ATTACHMENT_MAX_SIZE_MB"), err)
 		}
-
-		csvAttachment, err := export.ConvertHitsToCSV(fullHits, export.CSVParameters{Columns: task.Columns, Separator: string(task.Separator)}, true)
 		if err != nil {
 			return err
 		}
@@ -231,10 +242,10 @@ func (task SituationReportingTask) Perform(key string, context ContextData) erro
 		attachments = append(attachments, email2.MessageAttachment{
 			FileName: attachmentFileName,
 			Mime:     "application/octet-stream",
-			Content:  csvAttachment,
+			Content:  csvAttachment.Bytes(),
 		})
 
-		zap.L().Debug("Attachments Added", zap.Any("factID", attachmentFactID))
+		zap.L().Debug("Attachments Added", zap.Int64("factID", attachmentFactID), zap.Int64("rows", rowCount))
 	}
 
 	message := email2.NewMessage(task.Subject, "text/html", string(body))
