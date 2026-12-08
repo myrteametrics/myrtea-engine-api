@@ -84,7 +84,15 @@ func ParseAggs(item map[string]interface{}) *Item {
 			if itm.Aggs == nil {
 				itm.Aggs = make(map[string]*ItemAgg)
 			}
-			itm.Aggs["doc_count"] = &ItemAgg{_item}
+			// the doc_count of a bucket is a number, while a user-defined aggregation named doc_count
+			// is an object holding its value
+			value := _item
+			if agg, ok := _item.(map[string]interface{}); ok {
+				if v, ok := agg["value"]; ok {
+					value = v
+				}
+			}
+			itm.Aggs["doc_count"] = &ItemAgg{value}
 
 		default:
 			item := _item.(map[string]interface{})
