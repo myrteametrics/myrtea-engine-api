@@ -110,6 +110,9 @@ func main() {
 		ExportHandler:    handler.NewExportHandler(exportWrapper, directDownload, indirectDownloadUrl),
 		ServiceHandler:   handler.NewServiceHandler(serviceManager),
 		ApiKeyHandler:    handler.NewApiKeyHandler(viper.GetDuration("API_KEY_CACHE_DURATION")),
+		FactExecute: handler.NewFactExecuteHandler(viper.GetDuration("FACT_EXECUTE_CACHE_TTL"),
+			viper.GetInt("FACT_EXECUTE_CACHE_MAX_HITS"), viper.GetInt("FACT_EXECUTE_CACHE_MAX_ENTRIES"),
+			viper.GetInt("FACT_EXECUTE_MAX_CONCURRENT")),
 	}
 
 	mux := router.New(routerConfig, routerServices)

@@ -150,6 +150,26 @@ ENABLE_CRONS_ON_START = "true"
 # Default value: "100"
 AGGREGATEINGESTER_QUEUE_BUFFER_SIZE = "100"
 
+# How long the result of POST /engine/facts/execute is cached for identical requests, on each instance.
+# New documents in Elasticsearch are only visible once the cached result has expired.
+# Example: "1m". "0s" disables the cache.
+# Default value: "11m"
+FACT_EXECUTE_CACHE_TTL = "11m"
+
+# Results of POST /engine/facts/execute with more hits than this are not cached.
+# Default value: "100"
+FACT_EXECUTE_CACHE_MAX_HITS = "100"
+
+# Maximum number of results of POST /engine/facts/execute kept in cache, on each instance.
+# Default value: "50000"
+FACT_EXECUTE_CACHE_MAX_ENTRIES = "50000"
+
+# Maximum number of Elasticsearch executions of POST /engine/facts/execute running at the same time,
+# on each instance. Others are rejected immediately with a 429. Requests served by the cache do not count.
+# "0" disables the limit.
+# Default value: "100"
+FACT_EXECUTE_MAX_CONCURRENT = "100"
+
 # Specify the authentication mode
 # Can either be "BASIC" or "OIDC"
 # Default value: "BASIC"
