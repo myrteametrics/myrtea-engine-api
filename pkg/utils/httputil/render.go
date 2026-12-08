@@ -83,6 +83,10 @@ var (
 	// ErrAPIElasticUpdateTemplate must be used when an update of Elastic template query fails
 	ErrAPIElasticUpdateTemplate = APIError{Status: http.StatusInternalServerError, ErrType: "ResourceError", Code: 4000, Message: `Failed to execute the query`}
 
+	// ErrAPIElasticUnavailable must be used when a feature needs Elasticsearch while it is unreachable.
+	// The feature is available again as soon as Elasticsearch is reachable (see GET /engine/status).
+	ErrAPIElasticUnavailable = APIError{Status: http.StatusServiceUnavailable, ErrType: "ResourceError", Code: 4001, Message: `Elasticsearch is unavailable, this feature is disabled until it is reachable again`}
+
 	// ErrAPIProcessError must be used when an internal error occurred during the stack call
 	ErrAPIProcessError = APIError{Status: http.StatusInternalServerError, ErrType: "ProcessError", Code: 5000, Message: `Internal error has occurred during the process`}
 
