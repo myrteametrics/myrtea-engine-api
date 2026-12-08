@@ -171,6 +171,39 @@ func TestCheckUsesTimeoutAndStart(t *testing.T) {
 	m.Stop() // idempotent
 }
 
+func TestConfirmFailure(t *testing.T) {
+	requestErr := errors.New("read: connection reset by peer")
+
+	// without check function, the state is kept
+	m := NewMonitor(nil, 0, 1)
+	if s := m.ConfirmFailure(requestErr); !s.Available {
+		t.Fatal("without check function, a request error must not change the state")
+	}
+
+	// the check succeeds: the request error is not counted
+	var mu sync.Mutex
+	checkErr := error(nil)
+	m = NewMonitor(func(context.Context) error {
+		mu.Lock()
+		defer mu.Unlock()
+		return checkErr
+	}, 0, 2)
+	m.Record(nil)
+	for range 3 {
+		if s := m.ConfirmFailure(requestErr); !s.Available {
+			t.Fatal("request errors must not make the monitor unavailable while the check succeeds")
+		}
+	}
+
+	// the check fails too: the request error and the check error both count and reach the threshold at once
+	mu.Lock()
+	checkErr = errDown
+	mu.Unlock()
+	if s := m.ConfirmFailure(requestErr); s.Available || s.LastError != errDown.Error() {
+		t.Fatalf("a request error confirmed by a failed check must make the monitor unavailable at once: %+v", s)
+	}
+}
+
 func TestReplaceGlobals(t *testing.T) {
 	m := NewMonitor(nil, 0, 1)
 	restore := ReplaceGlobals(m)

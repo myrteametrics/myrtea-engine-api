@@ -202,6 +202,28 @@ func (m *Monitor) Check() Status {
 	return m.Record(m.check(ctx))
 }
 
+// ConfirmFailure handles the error of a request which could not reach Elasticsearch: it runs the check function now
+// and records a success if the check succeeds, or both the request error and the check error if it fails too.
+// A request error alone is never counted towards the failure threshold, so that concurrent request errors (a
+// timeout, a closed connection) do not make a cluster which still answers the checks unavailable, while a cluster
+// which has just dropped is detected at once. Without check function, only the current state is returned.
+func (m *Monitor) ConfirmFailure(err error) Status {
+	if m.check == nil {
+		return m.Status()
+	}
+	m.checkMu.Lock()
+	defer m.checkMu.Unlock()
+
+	ctx, cancel := context.WithTimeout(context.Background(), m.timeout)
+	defer cancel()
+	checkErr := m.check(ctx)
+	if checkErr == nil {
+		return m.Record(nil)
+	}
+	m.Record(err)
+	return m.Record(checkErr)
+}
+
 // TriggerCheck asks the periodic routine (see Start) to run a check as soon as possible, without waiting.
 func (m *Monitor) TriggerCheck() {
 	select {

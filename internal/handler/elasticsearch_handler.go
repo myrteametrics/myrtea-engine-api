@@ -84,11 +84,11 @@ func elasticsearchUnavailable(w http.ResponseWriter, r *http.Request) bool {
 // elasticsearchError answers the error of a failed Elasticsearch request: 503 (error code 4001) when it failed
 // because Elasticsearch is unavailable, the fallback error otherwise.
 // A request which could not reach Elasticsearch triggers a check, so that a cluster which has just dropped is
-// detected at once instead of at the next periodic check.
+// detected at once instead of at the next periodic check. The request error counts as a failure only when the
+// check fails too (see esstatus.Monitor.ConfirmFailure).
 func elasticsearchError(w http.ResponseWriter, r *http.Request, fallback httputil.APIError, err error) {
 	if !errors.Is(err, esstatus.ErrUnavailable) && isConnectionError(err) {
-		esstatus.M().Record(err)
-		esstatus.M().Check()
+		esstatus.M().ConfirmFailure(err)
 	}
 	if errors.Is(err, esstatus.ErrUnavailable) || !esstatus.M().Available() {
 		httputil.Error(w, r, httputil.ErrAPIElasticUnavailable, err)

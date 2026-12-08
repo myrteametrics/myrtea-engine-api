@@ -7,7 +7,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/coordinator"
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/esstatus"
@@ -99,6 +101,48 @@ func TestElasticsearchErrorOnConnectionError(t *testing.T) {
 	elasticsearchError(rr, req, httputil.ErrAPIElasticSelectFailed, connErr)
 	if rr.Code != http.StatusServiceUnavailable || down.Available() {
 		t.Errorf("unexpected answer %d (available %v)", rr.Code, down.Available())
+	}
+}
+
+func TestElasticsearchErrorConcurrentConnectionErrors(t *testing.T) {
+	connErr := &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection reset by peer")}
+
+	// the cluster answers the check (slowly, so that the failing requests overlap)
+	up := esstatus.NewMonitor(func(context.Context) error {
+		time.Sleep(5 * time.Millisecond)
+		return nil
+	}, 0, 2)
+	up.Record(nil)
+	t.Cleanup(esstatus.ReplaceGlobals(up))
+
+	// an unrelated request running meanwhile
+	running, cancel := up.Context(context.Background())
+	defer cancel()
+
+	const requests = 10
+	codes := make([]int, requests)
+	var wg sync.WaitGroup
+	for i := range requests {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			rr := httptest.NewRecorder()
+			elasticsearchError(rr, httptest.NewRequest(http.MethodGet, "/", nil), httputil.ErrAPIElasticSelectFailed, connErr)
+			codes[i] = rr.Code
+		}()
+	}
+	wg.Wait()
+
+	if !up.Available() {
+		t.Fatal("concurrent request errors must not make a cluster answering the checks unavailable")
+	}
+	if running.Err() != nil {
+		t.Errorf("the running request must not be cancelled: %v", context.Cause(running))
+	}
+	for i, code := range codes {
+		if code != http.StatusInternalServerError {
+			t.Errorf("request %d: unexpected status %d", i, code)
+		}
 	}
 }
 
