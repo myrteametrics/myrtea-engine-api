@@ -657,6 +657,15 @@ func isActionConditionVerified(agen ruleeng.Action, currentActionSets map[string
 	return true
 }
 
+// clampActionConditionDepth bounds the history window to T-10 (ruleeng.MaxActionConditionOffset),
+// whatever the stored configuration asks for.
+func clampActionConditionDepth(depth int) int {
+	if depth > ruleeng.MaxActionConditionOffset {
+		return ruleeng.MaxActionConditionOffset
+	}
+	return depth
+}
+
 // maxActionConditionDepth returns the deepest history offset needed by the actions of an agenda.
 func maxActionConditionDepth(agenda []ruleeng.Action) int {
 	depth := 0
@@ -668,7 +677,7 @@ func maxActionConditionDepth(agenda []ruleeng.Action) int {
 			depth = d
 		}
 	}
-	return depth
+	return clampActionConditionDepth(depth)
 }
 
 // actionHistoryWindow lazily loads, once, the previous history rows of a situation instance
@@ -690,7 +699,7 @@ func newActionHistoryWindow(situationID, situationInstanceID int64, depth int) *
 // k ticks ago. It returns false if the situation has less than k previous rows, or if the
 // history cannot be read.
 func (w *actionHistoryWindow) actionSetFiredAt(offset int, actionSetID string) bool {
-	if offset < 1 {
+	if offset < 1 || offset > ruleeng.MaxActionConditionOffset {
 		return false
 	}
 	if !w.loaded {

@@ -155,3 +155,18 @@ func historyRowWith(actionIDs ...string) history.HistorySituationsV4 {
 	}
 	return row
 }
+
+func TestActionConditionDepthIsCappedAtT10(t *testing.T) {
+	if got := clampActionConditionDepth(50); got != ruleeng.MaxActionConditionOffset {
+		t.Errorf("depth 50 should be capped to %d, got %d", ruleeng.MaxActionConditionOffset, got)
+	}
+	if got := clampActionConditionDepth(4); got != 4 {
+		t.Errorf("depth 4 should be kept, got %d", got)
+	}
+
+	// An offset beyond T-10 never verifies, even with a loaded window.
+	w := loadedWindow()
+	if w.actionSetFiredAt(ruleeng.MaxActionConditionOffset+1, "A") {
+		t.Error("an offset beyond T-10 must not be verified")
+	}
+}
