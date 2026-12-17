@@ -211,9 +211,10 @@ func (task SituationReportingTask) Perform(key string, context ContextData) erro
 	}
 	zap.L().Debug("BuildMessageBody()", zap.Any("situationData", situationData))
 
-	// The attachment is sent inside the email, so it is necessarily held in memory: its size is capped
-	// to avoid exhausting the engine memory with a fact returning too many documents
-	maxAttachmentSize := viper.GetInt64("SITUATION_REPORTING_ATTACHMENT_MAX_SIZE_MB") * 1024 * 1024
+	// The attachments are sent inside the email, so they are necessarily held in memory: their total size
+	// is capped to avoid exhausting the engine memory with facts returning too many documents
+	maxSizeMB := viper.GetInt64("SITUATION_REPORTING_ATTACHMENTS_MAX_SIZE_MB")
+	var attachmentsSize int64
 
 	attachments := make([]email2.MessageAttachment, 0)
 	for i, attachmentFactID := range task.AttachmentFactIDs {
@@ -226,13 +227,18 @@ func (task SituationReportingTask) Perform(key string, context ContextData) erro
 		}
 
 		csvAttachment := new(bytes.Buffer)
-		rowCount, err := export.ExportFactHitsToCSV(stdcontext.Background(), f, csvAttachment,
-			export.CSVParameters{Columns: task.Columns, Separator: string(task.Separator)}, maxAttachmentSize)
+		var rowCount int64
+		limit, ok := attachmentSizeLimit(maxSizeMB*1024*1024, attachmentsSize)
+		if ok {
+			rowCount, err = export.ExportFactHitsToCSV(stdcontext.Background(), f, csvAttachment,
+				export.CSVParameters{Columns: task.Columns, Separator: string(task.Separator)}, limit)
+		} else {
+			err = export.ErrSizeLimitExceeded
+		}
 		if errors.Is(err, export.ErrSizeLimitExceeded) {
-			zap.L().Error("SituationReportingTask attachment is too large, email not sent",
-				zap.String("key", key), zap.Int64("factID", attachmentFactID),
-				zap.Int64("maxSizeMB", viper.GetInt64("SITUATION_REPORTING_ATTACHMENT_MAX_SIZE_MB")))
-			return fmt.Errorf("attachment of fact %d exceeds %d MB: %w", attachmentFactID, viper.GetInt64("SITUATION_REPORTING_ATTACHMENT_MAX_SIZE_MB"), err)
+			zap.L().Error("SituationReportingTask attachments are too large, email not sent",
+				zap.String("key", key), zap.Int64("factID", attachmentFactID), zap.Int64("maxSizeMB", maxSizeMB))
+			return fmt.Errorf("attachments exceed %d MB in total at fact %d: %w", maxSizeMB, attachmentFactID, err)
 		}
 		if err != nil {
 			return err
@@ -244,6 +250,8 @@ func (task SituationReportingTask) Perform(key string, context ContextData) erro
 			Mime:     "application/octet-stream",
 			Content:  csvAttachment.Bytes(),
 		})
+
+		attachmentsSize += int64(csvAttachment.Len())
 
 		zap.L().Debug("Attachments Added", zap.Int64("factID", attachmentFactID), zap.Int64("rows", rowCount))
 	}
@@ -263,4 +271,17 @@ func (task SituationReportingTask) Perform(key string, context ContextData) erro
 	zap.L().Info("Email sent !")
 
 	return nil
+}
+
+// attachmentSizeLimit returns the size limit of the next attachment of an email, from the limit of all the
+// attachments of the email (maxTotal, 0 or less for no limit) and the size of the attachments already built.
+// ok is false when these attachments already reach maxTotal. A limit of 0 means no limit.
+func attachmentSizeLimit(maxTotal, used int64) (limit int64, ok bool) {
+	if maxTotal <= 0 {
+		return 0, true
+	}
+	if used >= maxTotal {
+		return 0, false
+	}
+	return maxTotal - used, true
 }
