@@ -116,7 +116,7 @@ func (r *PostgresRulesRepository) Create(rule Rule) (int64, error) {
 	i, err := res.RowsAffected()
 	if err != nil {
 		tx.Rollback()
-		return -1, errors.New("error with the affected rows:" + err.Error())
+		return -1, fmt.Errorf("error with the affected rows:%w", err)
 	}
 	if i != 1 {
 		tx.Rollback()
@@ -152,7 +152,7 @@ func (r *PostgresRulesRepository) Get(id int64) (Rule, bool, error) {
 	if rows.Next() {
 		err := rows.Scan(&ruleID, &ruleVersionNumber, &data)
 		if err != nil {
-			return Rule{}, false, errors.New("couldn't scan the retrieved data: " + err.Error())
+			return Rule{}, false, fmt.Errorf("couldn't scan the retrieved data: %w", err)
 		}
 		err = json.Unmarshal([]byte(data), &rule)
 		if err != nil {
@@ -189,7 +189,7 @@ func (r *PostgresRulesRepository) GetByVersion(id int64, version int64) (Rule, b
 	if rows.Next() {
 		err := rows.Scan(&ruleID, &ruleVersionNumber, &data)
 		if err != nil {
-			return Rule{}, false, errors.New("couldn't scan the retrieved data: " + err.Error())
+			return Rule{}, false, fmt.Errorf("couldn't scan the retrieved data: %w", err)
 		}
 		err = json.Unmarshal([]byte(data), &rule)
 		if err != nil {
@@ -226,7 +226,7 @@ func (r *PostgresRulesRepository) GetByName(name string) (Rule, bool, error) {
 	if rows.Next() {
 		err := rows.Scan(&ruleID, &ruleVersionNumber, &data)
 		if err != nil {
-			return Rule{}, false, errors.New("couldn't scan the retrieved data: " + err.Error())
+			return Rule{}, false, fmt.Errorf("couldn't scan the retrieved data: %w", err)
 		}
 		err = json.Unmarshal([]byte(data), &rule)
 		if err != nil {
@@ -293,7 +293,7 @@ func (r *PostgresRulesRepository) Update(rule Rule) error {
 	i, err := res.RowsAffected()
 	if err != nil {
 		tx.Rollback()
-		return errors.New("error with the affected rows:" + err.Error())
+		return fmt.Errorf("error with the affected rows:%w", err)
 	}
 	if i != 1 {
 		tx.Rollback()
@@ -317,7 +317,7 @@ func (r *PostgresRulesRepository) Update(rule Rule) error {
 	i, err = res.RowsAffected()
 	if err != nil {
 		tx.Rollback()
-		return errors.New("error with the affected rows:" + err.Error())
+		return fmt.Errorf("error with the affected rows:%w", err)
 	}
 	if i != 1 {
 		tx.Rollback()
@@ -381,7 +381,7 @@ func (r *PostgresRulesRepository) GetAll() (map[int64]Rule, error) {
 	rows, err := r.conn.Query(query)
 	if err != nil {
 		zap.L().Error("Couldn't retrieve the Rules", zap.Error(err))
-		return nil, errors.New("couldn't retrieve the Rules " + err.Error())
+		return nil, fmt.Errorf("couldn't retrieve the Rules %w", err)
 	}
 	defer rows.Close()
 
@@ -394,12 +394,12 @@ func (r *PostgresRulesRepository) GetAll() (map[int64]Rule, error) {
 		err := rows.Scan(&ruleID, &ruledata)
 		if err != nil {
 			zap.L().Error("Couldn't read the rows:", zap.Error(err))
-			return nil, errors.New("couldn't read the rows: " + err.Error())
+			return nil, fmt.Errorf("couldn't read the rows: %w", err)
 		}
 		err = json.Unmarshal([]byte(ruledata), &rule)
 		if err != nil {
 			zap.L().Error("Couldn't unmarshall the rule data:", zap.Error(err))
-			return nil, errors.New("couldn't unmarshall the rule data: " + err.Error())
+			return nil, fmt.Errorf("couldn't unmarshall the rule data: %w", err)
 		}
 
 		//Set the id coming from the DB
@@ -418,7 +418,7 @@ func (r *PostgresRulesRepository) GetAllEnabled() (map[int64]Rule, error) {
 	rows, err := r.conn.Query(query)
 	if err != nil {
 		zap.L().Error("Couldn't retrieve the Rules", zap.Error(err))
-		return nil, errors.New("couldn't retrieve the Rules " + err.Error())
+		return nil, fmt.Errorf("couldn't retrieve the Rules %w", err)
 	}
 	defer rows.Close()
 
@@ -431,12 +431,12 @@ func (r *PostgresRulesRepository) GetAllEnabled() (map[int64]Rule, error) {
 		err := rows.Scan(&ruleID, &ruledata)
 		if err != nil {
 			zap.L().Error("Couldn't read the rows:", zap.Error(err))
-			return nil, errors.New("couldn't read the rows: " + err.Error())
+			return nil, fmt.Errorf("couldn't read the rows: %w", err)
 		}
 		err = json.Unmarshal([]byte(ruledata), &rule)
 		if err != nil {
 			zap.L().Error("Couldn't unmarshall the rule data:", zap.Error(err))
-			return nil, errors.New("couldn't unmarshall the rule data: " + err.Error())
+			return nil, fmt.Errorf("couldn't unmarshall the rule data: %w", err)
 		}
 
 		//Set the id coming from the DB
@@ -458,7 +458,7 @@ func (r *PostgresRulesRepository) GetAllModifiedFrom(from time.Time) (map[int64]
 	})
 	if err != nil {
 		zap.L().Error("Couldn't retrieve the Rules", zap.Error(err))
-		return nil, errors.New("couldn't retrieve the Rules " + err.Error())
+		return nil, fmt.Errorf("couldn't retrieve the Rules %w", err)
 	}
 	defer rows.Close()
 
@@ -471,12 +471,12 @@ func (r *PostgresRulesRepository) GetAllModifiedFrom(from time.Time) (map[int64]
 		err := rows.Scan(&ruleID, &ruledata)
 		if err != nil {
 			zap.L().Error("Couldn't read the rows:", zap.Error(err))
-			return nil, errors.New("couldn't read the rows: " + err.Error())
+			return nil, fmt.Errorf("couldn't read the rows: %w", err)
 		}
 		err = json.Unmarshal([]byte(ruledata), &rule)
 		if err != nil {
 			zap.L().Error("Couldn't unmarshall the rule data:", zap.Error(err))
-			return nil, errors.New("couldn't unmarshall the rule data: " + err.Error())
+			return nil, fmt.Errorf("couldn't unmarshall the rule data: %w", err)
 		}
 
 		//Set the id coming from the DB

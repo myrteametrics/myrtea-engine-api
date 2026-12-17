@@ -11,9 +11,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/fact"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/users"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/utils"
@@ -382,4 +384,15 @@ func EnsureSlice[T any](s []T) []T {
 		return make([]T, 0)
 	}
 	return s
+}
+
+// nameMaxLength is the maximum number of characters of a model or fact name (varchar(100) in database)
+const nameMaxLength = 100
+
+// checkNameLength checks that a model or fact name does not exceed nameMaxLength characters
+func checkNameLength(name string) error {
+	if utf8.RuneCountInString(name) > nameMaxLength {
+		return apierrors.TooLong("name", nameMaxLength)
+	}
+	return nil
 }

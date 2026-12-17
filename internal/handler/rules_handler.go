@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
 
 	"github.com/go-chi/chi/v5"
@@ -244,7 +245,8 @@ func PostRule(w http.ResponseWriter, r *http.Request) {
 	}
 	if exists {
 		zap.L().Info("Rule name already exists", zap.String("Rule.Name", newRule.Name))
-		httputil.Error(w, r, httputil.ErrAPIResourceDuplicate, err)
+		httputil.Error(w, r, httputil.ErrAPIResourceDuplicate, apierrors.Errorf(apierrors.KeyResourceDuplicateName,
+			apierrors.Params{"resource": apierrors.ResourceRule, "name": newRule.Name}, "a rule named %q already exists", newRule.Name))
 		return
 	}
 

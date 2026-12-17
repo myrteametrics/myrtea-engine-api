@@ -3,6 +3,7 @@ package calendar
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/myrteametrics/myrtea-sdk/v5/repositories/utils"
@@ -132,7 +133,7 @@ func (r *PostgresRepository) Create(calendar Calendar) (int64, error) {
 		rowsAffected, err := res.RowsAffected()
 		if err != nil {
 			tx.Rollback()
-			return -1, errors.New("error with the affected rows:" + err.Error())
+			return -1, fmt.Errorf("error with the affected rows:%w", err)
 		}
 		if rowsAffected != 1 {
 			tx.Rollback()
@@ -237,7 +238,7 @@ func (r *PostgresRepository) Update(calendar Calendar) error {
 			i, err := res.RowsAffected()
 			if err != nil {
 				tx.Rollback()
-				return errors.New("error with the affected rows:" + err.Error())
+				return fmt.Errorf("error with the affected rows:%w", err)
 			}
 			if i != 1 {
 				tx.Rollback()
@@ -259,7 +260,7 @@ func (r *PostgresRepository) Update(calendar Calendar) error {
 			/* i, err := res.RowsAffected()
 			if err != nil {
 				tx.Rollback()
-				return errors.New("error with the affected rows:" + err.Error())
+				return fmt.Errorf("error with the affected rows:%w", err)
 			}
 			if i != 1 {
 				tx.Rollback()
@@ -285,7 +286,7 @@ func (r *PostgresRepository) Update(calendar Calendar) error {
 			i, err := res.RowsAffected()
 			if err != nil {
 				tx.Rollback()
-				return errors.New("error with the affected rows:" + err.Error())
+				return fmt.Errorf("error with the affected rows:%w", err)
 			}
 			if i != 1 {
 				tx.Rollback()
@@ -335,7 +336,7 @@ func (r *PostgresRepository) GetAll() (map[int64]Calendar, error) {
 
 	rows, err := r.conn.Query(query)
 	if err != nil {
-		return nil, errors.New("couldn't retrieve the calendars " + err.Error())
+		return nil, fmt.Errorf("couldn't retrieve the calendars %w", err)
 	}
 	defer rows.Close()
 
@@ -376,7 +377,7 @@ func (r *PostgresRepository) GetAllModifiedFrom(from time.Time) (map[int64]Calen
 	})
 
 	if err != nil {
-		return nil, errors.New("couldn't retrieve the calendars " + err.Error())
+		return nil, fmt.Errorf("couldn't retrieve the calendars %w", err)
 	}
 	defer rows.Close()
 

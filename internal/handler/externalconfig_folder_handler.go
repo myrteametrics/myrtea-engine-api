@@ -3,12 +3,12 @@ package handler
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/httputil"
 	"github.com/myrteametrics/myrtea-sdk/v5/repositories/externalconfig"
 	"go.uber.org/zap"
@@ -60,7 +60,7 @@ func PostExternalConfigFolder(w http.ResponseWriter, r *http.Request) {
 		// we want total depth (from root) of new folder <= maxFolderDepth
 		if depth+1 >= maxFolderDepth {
 			zap.L().Warn("Max folder depth reached", zap.Int64p("ParentId", folder.ParentId), zap.Int("depth", depth))
-			httputil.Error(w, r, httputil.ErrAPIProcessError, fmt.Errorf("maximum folder depth of %d has been reached", maxFolderDepth))
+			httputil.Error(w, r, httputil.ErrAPIProcessError, apierrors.Errorf(apierrors.KeyFolderMaxDepth, apierrors.Params{"max": maxFolderDepth}, "maximum folder depth of %d has been reached", maxFolderDepth))
 			return
 		}
 	}

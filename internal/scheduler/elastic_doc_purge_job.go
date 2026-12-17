@@ -1,10 +1,10 @@
 package scheduler
 
 import (
-	"errors"
 	"time"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/fact"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-sdk/v5/engine"
 	"go.uber.org/zap"
 )
@@ -16,7 +16,7 @@ type ElasticDocPurgeJob struct {
 
 func (job ElasticDocPurgeJob) IsValid() (bool, error) {
 	if job.FactIds == nil || len(job.FactIds) <= 0 {
-		return false, errors.New("missing FactIds")
+		return false, apierrors.Missing("FactIds")
 	}
 	return true, nil
 }

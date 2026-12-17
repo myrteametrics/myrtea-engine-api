@@ -6,11 +6,13 @@ import (
 	"testing"
 
 	"github.com/elastic/go-elasticsearch/v8/typedapi/types"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/fact"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/permissions"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/security/users"
 
 	model "github.com/myrteametrics/myrtea-engine-api/v5/internal/modeler"
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/tests"
+	"github.com/myrteametrics/myrtea-sdk/v5/engine"
 	"github.com/myrteametrics/myrtea-sdk/v5/modeler"
 )
 
@@ -224,7 +226,7 @@ func TestPutModelInvalidBody(t *testing.T) {
 		t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
 	}
 
-	expected := `{"requestID":"","status":400,"type":"ParsingError","code":1000,"message":"Failed to parse the JSON body provided in the request"}` + "\n"
+	expected := `{"requestID":"","status":400,"type":"ParsingError","code":1000,"message":"Failed to parse the JSON body provided in the request","key":"request.invalid_json"}` + "\n"
 	if rr.Body.String() != expected {
 		t.Errorf("handler returned unexpected body: got %v want %v", rr.Body.String(), expected)
 	}
@@ -232,6 +234,7 @@ func TestPutModelInvalidBody(t *testing.T) {
 
 func TestDeleteModel(t *testing.T) {
 	initModelRepository(t)
+	initGlobalRepository()
 
 	user := users.UserWithPermissions{Permissions: []permissions.Permission{permissions.New(permissions.TypeModel, permissions.All, permissions.ActionDelete)}}
 	rr := tests.BuildTestHandler(t, "DELETE", "/models/1", ``, "/models/{id}", DeleteModel, user)
@@ -242,6 +245,31 @@ func TestDeleteModel(t *testing.T) {
 	expected := ""
 	if rr.Body.String() != expected {
 		t.Errorf("handler returned unexpected body: got %v want %v", rr.Body.String(), "")
+	}
+}
+
+func TestDeleteModelUsedByFacts(t *testing.T) {
+	initModelRepository(t)
+	initGlobalEmptyRepository()
+	for _, name := range []string{"fact_b", "fact_a"} {
+		if _, err := fact.R().Create(engine.Fact{Name: name, Model: "test"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	user := users.UserWithPermissions{Permissions: []permissions.Permission{permissions.New(permissions.TypeModel, permissions.All, permissions.ActionDelete)}}
+	rr := tests.BuildTestHandler(t, "DELETE", "/models/1", ``, "/models/{id}", DeleteModel, user)
+	if status := rr.Code; status != http.StatusBadRequest {
+		t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusBadRequest)
+	}
+
+	expected := `{"requestID":"","status":400,"type":"ResourceError","code":2001,"message":"Provided resource definition can be parsed, but is invalid","details":"model is used by 2 fact(s), delete these facts or change their model first: fact_a, fact_b","key":"model.in_use_by_facts","params":{"count":2,"facts":["fact_a","fact_b"]}}` + "\n"
+	if rr.Body.String() != expected {
+		t.Errorf("handler returned unexpected body: got %v want %v", rr.Body.String(), expected)
+	}
+
+	if _, found, _ := model.R().Get(1); !found {
+		t.Error("model used by facts has been deleted")
 	}
 }
 

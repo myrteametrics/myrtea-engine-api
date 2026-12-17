@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sort"
 	"time"
 
@@ -192,7 +193,7 @@ func (r *PostgresRepository) Create(situation Situation) (int64, error) {
 	var id int64
 	err = statement.RunWith(tx).QueryRow().Scan(&id)
 	if err != nil {
-		return -1, errors.New("couldn't query the database: " + err.Error())
+		return -1, fmt.Errorf("couldn't query the database: %w", err)
 	}
 
 	err = r.updateSituationFacts(tx, id, situation.Facts)
@@ -220,7 +221,7 @@ func (r *PostgresRepository) Update(id int64, situation Situation) error {
 
 	situationData, err := json.Marshal(situation)
 	if err != nil {
-		return errors.New("couldn't marshall the provided data" + err.Error())
+		return fmt.Errorf("couldn't marshall the provided data%w", err)
 	}
 
 	t := time.Now().Truncate(1 * time.Millisecond).UTC()
@@ -247,11 +248,11 @@ func (r *PostgresRepository) Update(id int64, situation Situation) error {
 
 	res, err := tx.NamedExec(query, params)
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 	i, err := res.RowsAffected()
 	if err != nil {
-		return errors.New("error with the affected rows:" + err.Error())
+		return fmt.Errorf("error with the affected rows:%w", err)
 	}
 	if i != 1 {
 		return errors.New("no row inserted (or multiple row inserted) instead of 1 row")
@@ -656,12 +657,12 @@ func (r *PostgresRepository) UpdateTemplateInstance(instanceID int64, instance T
 
 	parametersData, err := json.Marshal(instance.Parameters)
 	if err != nil {
-		return errors.New("couldn't marshall the provided situation parameters" + err.Error())
+		return fmt.Errorf("couldn't marshall the provided situation parameters%w", err)
 	}
 
 	dependsOnParametresData, err := json.Marshal(instance.DependsOnParameters)
 	if err != nil {
-		return errors.New("couldn't marshall the provided situation dependsOn Parameters" + err.Error())
+		return fmt.Errorf("couldn't marshall the provided situation dependsOn Parameters%w", err)
 	}
 
 	t := time.Now().Truncate(1 * time.Millisecond).UTC()
@@ -684,11 +685,11 @@ func (r *PostgresRepository) UpdateTemplateInstance(instanceID int64, instance T
 	res, err := r.conn.NamedExec(query, params)
 
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 	i, err := res.RowsAffected()
 	if err != nil {
-		return errors.New("error with the affected rows:" + err.Error())
+		return fmt.Errorf("error with the affected rows:%w", err)
 	}
 	if i != 1 {
 		return errors.New("no row inserted (or multiple row inserted) instead of 1 row")
