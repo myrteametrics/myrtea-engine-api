@@ -17,6 +17,10 @@ import (
 
 const table = "situation_definition_v1"
 
+// ErrTemplateHasInstances is returned when a template situation which still has instances is changed into a
+// standard situation: the instances would be left over, unreachable from the situation but still stored.
+var ErrTemplateHasInstances = errors.New("a template situation with instances cannot become a standard situation: delete its instances first")
+
 // PostgresRepository is a repository containing the situation definition based on a PSQL database and
 // implementing the repository interface
 type PostgresRepository struct {
@@ -245,6 +249,13 @@ func (r *PostgresRepository) Update(id int64, situation Situation) error {
 
 	defer func() { _ = tx.Rollback() }()
 
+	if !situation.IsTemplate {
+		err = checkNoTemplateInstances(tx, id)
+		if err != nil {
+			return err
+		}
+	}
+
 	res, err := tx.NamedExec(query, params)
 	if err != nil {
 		return errors.New("couldn't query the database:" + err.Error())
@@ -267,6 +278,34 @@ func (r *PostgresRepository) Update(id int64, situation Situation) error {
 		return err
 	}
 
+	return nil
+}
+
+// checkNoTemplateInstances returns ErrTemplateHasInstances if the situation is currently a template and still has
+// instances. The situation row is locked until the end of the transaction.
+// A standard situation is never refused, so that a situation already changed with left over instances can still be
+// updated.
+func checkNoTemplateInstances(tx *sqlx.Tx, id int64) error {
+	var isTemplate bool
+	err := tx.Get(&isTemplate, `SELECT is_template FROM situation_definition_v1 WHERE id = $1 FOR UPDATE`, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // the update reports the missing situation
+	}
+	if err != nil {
+		return errors.New("couldn't query the database:" + err.Error())
+	}
+	if !isTemplate {
+		return nil
+	}
+
+	var hasInstances bool
+	err = tx.Get(&hasInstances, `SELECT EXISTS (SELECT 1 FROM situation_template_instances_v1 WHERE situation_id = $1)`, id)
+	if err != nil {
+		return errors.New("couldn't query the database:" + err.Error())
+	}
+	if hasInstances {
+		return ErrTemplateHasInstances
+	}
 	return nil
 }
 
