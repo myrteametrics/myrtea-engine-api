@@ -58,7 +58,7 @@ var AllowedConfigKey = [][]helpers.ConfigKey{
 		{Type: helpers.StringFlag, Name: "JWT_SIGNING_KEY", DefaultValue: "", Description: "JWT signing key for token generation. If not set, a random key will be generated on startup (in production mode only)."},
 		{Type: helpers.StringFlag, Name: "JOB_BOOST_LIFETIME", DefaultValue: "5m", Description: "Time-to-live for boost and revert actions in the BoostManager. Actions older than this duration will be automatically cleaned up."},
 		{Type: helpers.StringFlag, Name: "AGGREGATEINGESTER_QUEUE_BUFFER_SIZE", DefaultValue: "100", Description: "Aggregate ingester queue buffer size"},
-		{Type: helpers.StringFlag, Name: "FACT_EXECUTE_CACHE_TTL", DefaultValue: "11m", Description: "How long the result of POST /engine/facts/execute is cached for identical requests, on each instance (e.g. 1m). 0s disables the cache."},
+		{Type: helpers.StringFlag, Name: "FACT_EXECUTE_CACHE_TTL", DefaultValue: "10m", Description: "How long the result of POST /engine/facts/execute is cached for identical requests, on each instance (e.g. 1m). 0s disables the cache."},
 		{Type: helpers.StringFlag, Name: "FACT_EXECUTE_CACHE_MAX_HITS", DefaultValue: "100", Description: "Results of POST /engine/facts/execute with more hits than this are not cached."},
 		{Type: helpers.StringFlag, Name: "FACT_EXECUTE_CACHE_MAX_BYTES", DefaultValue: "262144", Description: "Results of POST /engine/facts/execute larger than this number of bytes once encoded in JSON (hits and aggregations) are not cached. 0 disables the limit."},
 		{Type: helpers.StringFlag, Name: "FACT_EXECUTE_CACHE_MAX_ENTRIES", DefaultValue: "50000", Description: "Maximum number of results of POST /engine/facts/execute kept in cache, on each instance."},

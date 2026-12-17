@@ -153,8 +153,9 @@ AGGREGATEINGESTER_QUEUE_BUFFER_SIZE = "100"
 # How long the result of POST /engine/facts/execute is cached for identical requests, on each instance.
 # New documents in Elasticsearch are only visible once the cached result has expired.
 # Example: "1m". "0s" disables the cache.
-# Default value: "11m"
-FACT_EXECUTE_CACHE_TTL = "11m"
+# Keep a divisor of 60m so that cached results never span an hour or a day boundary.
+# Default value: "10m"
+FACT_EXECUTE_CACHE_TTL = "10m"
 
 # Results of POST /engine/facts/execute with more hits than this are not cached.
 # Default value: "100"
