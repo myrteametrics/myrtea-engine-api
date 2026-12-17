@@ -671,19 +671,28 @@ func (h *FactExecuteHandler) executeCached(ti time.Time, f engine.Fact, paramete
 	// The function given to Do only runs for the first of the concurrent identical requests:
 	// these variables stay false for the others
 	var executed, foundLate bool
-	value, err, _ := h.group.Do(key, func() (interface{}, error) {
-		// An identical execution may have completed since the first lookup
-		if data, found := h.lookup(key); found {
-			foundLate = true
-			return data, nil
-		}
-		executed = true
-		data, err := run()
-		if err == nil && data != nil {
-			h.store(key, data)
-		}
-		return data, err
-	})
+	do := func() (interface{}, error) {
+		value, err, _ := h.group.Do(key, func() (interface{}, error) {
+			// An identical execution may have completed since the first lookup
+			if data, found := h.lookup(key); found {
+				foundLate = true
+				return data, nil
+			}
+			executed = true
+			data, err := run()
+			if err == nil && data != nil {
+				h.store(key, data)
+			}
+			return data, err
+		})
+		return value, err
+	}
+	value, err := do()
+	if errors.Is(err, errTooManyExecutions) && !executed {
+		// The rejection of the request which ran the shared execution must not reject the
+		// identical requests waiting for it: they try once more, in a new shared execution
+		value, err = do()
+	}
 	switch {
 	case errors.Is(err, errTooManyExecutions):
 		h.stats.rejected.Add(1)

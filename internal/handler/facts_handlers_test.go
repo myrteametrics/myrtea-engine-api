@@ -533,3 +533,46 @@ func TestFactExecuteMaxConcurrentRejectedDoNotOccupySlots(t *testing.T) {
 		t.Errorf("expected no running execution, got %d", got)
 	}
 }
+
+// The rejection of a shared execution must not reject the identical requests waiting for it
+func TestFactExecuteSharedRejectionRetried(t *testing.T) {
+	var calls atomic.Int32
+	h := newTestFactExecuteHandler(time.Minute, &calls, emptyResult)
+	h.maxConcurrent = 1
+	ti := time.Now()
+	key, err := factExecuteCacheKey(engine.Fact{ID: 1}, nil, 10, 0, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A shared execution, rejected once identical requests are waiting for it
+	started, release := make(chan struct{}), make(chan struct{})
+	leader := make(chan error, 1)
+	go func() {
+		_, err, _ := h.group.Do(key, func() (interface{}, error) {
+			close(started)
+			<-release
+			return nil, errTooManyExecutions
+		})
+		leader <- err
+	}()
+	<-started
+
+	follower := make(chan error, 1)
+	go func() {
+		_, err := h.executeCached(ti, engine.Fact{ID: 1}, nil, 10, 0, true)
+		follower <- err
+	}()
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+
+	if err := <-leader; !errors.Is(err, errTooManyExecutions) {
+		t.Errorf("expected a rejection of the leader, got %v", err)
+	}
+	if err := <-follower; err != nil {
+		t.Errorf("unexpected error %v", err)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Errorf("expected 1 execution, got %d", got)
+	}
+}
