@@ -45,6 +45,7 @@ type Services struct {
 	ExportHandler    *handler.ExportHandler
 	ServiceHandler   *handler.ServiceHandler
 	ApiKeyHandler    *handler.ApikeyHandler
+	FactExecute      *handler.FactExecuteHandler
 }
 
 const (
