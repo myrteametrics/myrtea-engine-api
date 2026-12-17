@@ -3,13 +3,18 @@ package apikey
 import (
 	"errors"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	sdksecurity "github.com/myrteametrics/myrtea-sdk/v5/security"
 	"golang.org/x/crypto/bcrypt"
 )
 
 const ApiKeyLength = 48
+
+// NameMaxLength is the maximum number of characters of an API key name (varchar(100) in database)
+const NameMaxLength = 100
 
 // APIKey represents a stored API key
 type APIKey struct {
@@ -27,24 +32,28 @@ type APIKey struct {
 
 func (key *APIKey) IsValid() error {
 	if key.Name == "" {
-		return errors.New("missing Name")
+		return apierrors.Missing("Name")
 	}
 
 	if len(key.Name) < 3 {
-		return errors.New("name is too short (less than 3 characters)")
+		return apierrors.TooShort("name", 3)
+	}
+
+	if utf8.RuneCountInString(key.Name) > NameMaxLength {
+		return apierrors.TooLong("name", NameMaxLength)
 	}
 
 	if key.RoleID == uuid.Nil {
-		return errors.New("missing RoleID")
+		return apierrors.Missing("RoleID")
 	}
 
 	if key.CreatedBy == "" {
-		return errors.New("missing CreatedBy")
+		return apierrors.Missing("CreatedBy")
 	}
 
 	if key.ExpiresAt != nil {
 		if key.ExpiresAt.Before(time.Now()) {
-			return errors.New("expiration date must be in the future")
+			return apierrors.New(apierrors.KeyAPIKeyExpirationInPast, nil, "expiration date must be in the future")
 		}
 	}
 

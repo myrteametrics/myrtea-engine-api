@@ -1,7 +1,6 @@
 package connector
 
 import (
-	"errors"
 	"fmt"
 	"time"
 
@@ -37,7 +36,7 @@ func (r *PostgresRepository) GetLastConnectionReading(connectorID string, succes
 	rows, err := r.conn.NamedQuery(query, params)
 	if err != nil {
 		zap.L().Error("Couldn't retrieve the Connections reading datetime", zap.Error(err))
-		return nil, errors.New("couldn't retrieve the connections reading " + err.Error())
+		return nil, fmt.Errorf("couldn't retrieve the connections reading %w", err)
 	}
 	defer rows.Close()
 
@@ -49,7 +48,7 @@ func (r *PostgresRepository) GetLastConnectionReading(connectorID string, succes
 		err = rows.Scan(&name, &ts)
 		if err != nil {
 			zap.L().Error("Couldn't read the rows:", zap.Error(err))
-			return nil, errors.New("couldn't read the rows: " + err.Error())
+			return nil, fmt.Errorf("couldn't read the rows: %w", err)
 		}
 
 		lastReading[name] = ts

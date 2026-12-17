@@ -2,10 +2,10 @@ package functionalsituation
 
 import (
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/situation"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-sdk/v5/expression"
 )
 
@@ -141,7 +141,7 @@ func ValidateParameters(parameters map[string]interface{}) (bool, error) {
 
 		_, err := expression.Process(expression.LangEval, strValue, map[string]interface{}{})
 		if err != nil {
-			return false, fmt.Errorf("parameters: the value of the key %s could not be evaluated: %s", key, err.Error())
+			return false, apierrors.Errorf(apierrors.KeyValidationExpressionNotEvaluable, apierrors.Params{"key": key}, "parameters: the value of the key %s could not be evaluated: %w", key, err)
 		}
 	}
 	return true, nil
@@ -150,18 +150,18 @@ func ValidateParameters(parameters map[string]interface{}) (bool, error) {
 // IsValid validates the functional situation definition
 func (fs FunctionalSituation) IsValid() (bool, error) {
 	if fs.Name == "" {
-		return false, errors.New("missing name")
+		return false, apierrors.Missing("name")
 	}
 	if len(fs.Name) > 100 {
-		return false, errors.New("name too long (max 100 characters)")
+		return false, apierrors.TooLong("name", 100)
 	}
 	if fs.Color != "" {
 		if len(fs.Color) != 7 || fs.Color[0] != '#' {
-			return false, errors.New("invalid color format (expected #RRGGBB)")
+			return false, apierrors.New(apierrors.KeyValidationInvalidColor, apierrors.Params{"field": "color"}, "invalid color format (expected #RRGGBB)")
 		}
 	}
 	if fs.Icon != "" && len(fs.Icon) > 50 {
-		return false, errors.New("icon name too long (max 50 characters)")
+		return false, apierrors.TooLong("icon", 50)
 	}
 
 	// Validate parameters

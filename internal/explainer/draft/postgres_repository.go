@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -66,7 +67,7 @@ func (r *PostgresRepository) Create(tx *sqlx.Tx, issueID int64, draft model.Fron
 
 	data, err := json.Marshal(draft)
 	if err != nil {
-		return errors.New("couldn't marshall the provided data:" + err.Error())
+		return fmt.Errorf("couldn't marshall the provided data:%w", err)
 	}
 
 	now := time.Now().Truncate(1 * time.Millisecond).UTC()
@@ -86,7 +87,7 @@ func (r *PostgresRepository) Create(tx *sqlx.Tx, issueID int64, draft model.Fron
 		_, err = r.conn.NamedExec(query, params)
 	}
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 	return nil
 }
@@ -100,7 +101,7 @@ func (r *PostgresRepository) Update(tx *sqlx.Tx, issueID int64, draft model.Fron
 
 	data, err := json.Marshal(draft)
 	if err != nil {
-		return errors.New("couldn't marshall the provided data:" + err.Error())
+		return fmt.Errorf("couldn't marshall the provided data:%w", err)
 	}
 
 	query := `UPDATE issue_resolution_draft_v1 SET last_modified = :last_modified, concurrency_uuid = :concurrency_uuid, data = :data 
@@ -120,12 +121,12 @@ func (r *PostgresRepository) Update(tx *sqlx.Tx, issueID int64, draft model.Fron
 		res, err = r.conn.NamedExec(query, params)
 	}
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 
 	i, err := res.RowsAffected()
 	if err != nil {
-		return errors.New("error with the affected rows:" + err.Error())
+		return fmt.Errorf("error with the affected rows:%w", err)
 	}
 	if i != 1 {
 		return errors.New("no row inserted (or multiple row inserted) instead of 1 row")

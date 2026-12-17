@@ -8,6 +8,7 @@ import (
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/calendar"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/fact"
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/metadata"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/reader"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/situation"
@@ -84,17 +85,17 @@ func (job *FactCalculationJob) ResolveFromAndTo(t time.Time) (time.Time, time.Ti
 // IsValid checks if an internal schedule job definition is valid and has no missing mandatory fields
 func (job FactCalculationJob) IsValid() (bool, error) {
 	if job.FactIds == nil {
-		return false, errors.New("missing FactIds")
+		return false, apierrors.Missing("FactIds")
 	}
 	if len(job.FactIds) <= 0 {
-		return false, errors.New("missing FactIds")
+		return false, apierrors.Missing("FactIds")
 	}
 	if boostConfigured(job.JobBoostInfo) {
 		if job.JobBoostInfo.Quota <= 0 {
 			return false, errors.New("invalid JobBoostInfo.Quota")
 		}
 		if job.JobBoostInfo.Frequency == "" {
-			return false, errors.New("missing JobBoostInfo.Frequency")
+			return false, apierrors.Missing("JobBoostInfo.Frequency")
 		}
 		if _, err := cronParser.Parse(job.JobBoostInfo.Frequency); err != nil {
 			return false, fmt.Errorf("invalid JobBoostInfo.Frequency: %w", err)
