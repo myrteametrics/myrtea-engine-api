@@ -632,11 +632,11 @@ func (h *FactExecuteHandler) executeCached(ti time.Time, f engine.Fact, paramete
 	nhit int, offset int, debug bool) (*reader.WidgetData, error) {
 
 	run := func() (*reader.WidgetData, error) {
-		running := h.running.Add(1)
-		defer h.running.Add(-1)
-		if h.maxConcurrent > 0 && running > h.maxConcurrent {
+		running, ok := h.acquire()
+		if !ok {
 			return nil, errTooManyExecutions
 		}
+		defer h.running.Add(-1)
 		for peak := h.peakRunning.Load(); running > peak; peak = h.peakRunning.Load() {
 			if h.peakRunning.CompareAndSwap(peak, running) {
 				break
@@ -699,6 +699,24 @@ func (h *FactExecuteHandler) executeCached(ti time.Time, f engine.Fact, paramete
 	}
 	data, _ := value.(*reader.WidgetData)
 	return data, nil
+}
+
+// acquire reserves an execution slot and returns the number of executions in progress, including
+// this one. It never increments running above maxConcurrent, so a rejected request does not
+// occupy a slot, even transiently. The caller must decrement running once done if ok.
+func (h *FactExecuteHandler) acquire() (running int64, ok bool) {
+	if h.maxConcurrent <= 0 {
+		return h.running.Add(1), true
+	}
+	for {
+		current := h.running.Load()
+		if current >= h.maxConcurrent {
+			return current, false
+		}
+		if h.running.CompareAndSwap(current, current+1) {
+			return current + 1, true
+		}
+	}
 }
 
 // store caches a result, unless it is too large or the cache is full

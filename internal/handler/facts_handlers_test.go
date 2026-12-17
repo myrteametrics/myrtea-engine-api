@@ -489,3 +489,47 @@ func TestExecuteFactOrGetHitsCachePermission(t *testing.T) {
 		t.Errorf("expected 1 execution, got %d", got)
 	}
 }
+
+// A rejected request must not occupy a slot, even transiently
+func TestFactExecuteMaxConcurrentRejectedDoNotOccupySlots(t *testing.T) {
+	h := NewFactExecuteHandler(0, testCacheMaxHits, 10, 2)
+	for i := 0; i < 2; i++ {
+		if _, ok := h.acquire(); !ok {
+			t.Fatalf("slot %d must be available", i)
+		}
+	}
+	if _, ok := h.acquire(); ok {
+		t.Error("expected a rejection")
+	}
+	if got := h.running.Load(); got != 2 {
+		t.Errorf("expected 2 running executions, got %d", got)
+	}
+
+	// Under contention, executions never see more running executions than the limit
+	h = NewFactExecuteHandler(0, testCacheMaxHits, 10, 2)
+	var observed atomic.Int64
+	h.execute = func(time.Time, engine.Fact, int64, int64, map[string]interface{}, int, int, bool) (*reader.WidgetData, error) {
+		if running := h.running.Load(); running > observed.Load() {
+			observed.Store(running)
+		}
+		time.Sleep(time.Millisecond)
+		return emptyResult()
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 50; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 20; j++ {
+				_, _ = h.executeCached(time.Now(), engine.Fact{ID: 1}, nil, 10, 0, true)
+			}
+		}()
+	}
+	wg.Wait()
+	if got := observed.Load(); got > 2 {
+		t.Errorf("observed %d running executions, limit is 2", got)
+	}
+	if got := h.running.Load(); got != 0 {
+		t.Errorf("expected no running execution, got %d", got)
+	}
+}
