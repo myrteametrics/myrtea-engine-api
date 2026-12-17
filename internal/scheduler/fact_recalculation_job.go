@@ -75,6 +75,9 @@ func (job *FactRecalculationJob) ResolveFromAndTo(t time.Time) (time.Time, time.
 }
 
 func (job FactRecalculationJob) Run() {
+	if skipWithoutElasticsearch("fact recalculation", job.ScheduleID, job.FactIds) {
+		return
+	}
 
 	if S().ExistingRunningJob(job.ScheduleID) {
 		zap.L().Info("Skipping FactScheduleJob because last execution is still running", zap.Int64s("ids", job.FactIds))

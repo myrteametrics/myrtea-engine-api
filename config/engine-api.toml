@@ -102,6 +102,32 @@ ELASTICSEARCH_USERNAME = ""
 # Default value: ""
 ELASTICSEARCH_PASSWORD = ""
 
+# The engine starts and keeps running when Elasticsearch is unreachable: the features depending on it
+# (fact execution, exports, model template update, fact calculation jobs) are disabled until it is reachable again.
+# Its availability is exposed by GET /api/v5/engine/status.
+
+# Interval between two checks of the Elasticsearch availability
+# Default value: "15s"
+ELASTICSEARCH_HEALTHCHECK_INTERVAL = "15s"
+
+# Timeout of a check of the Elasticsearch availability
+# Default value: "5s"
+ELASTICSEARCH_HEALTHCHECK_TIMEOUT = "5s"
+
+# Number of consecutive failed checks after which an available Elasticsearch is considered unavailable
+# (at start-up, the first failed check is enough)
+# Default value: "2"
+ELASTICSEARCH_HEALTHCHECK_FAILURE_THRESHOLD = "2"
+
+# Timeout of the connection to an Elasticsearch node
+# Default value: "5s"
+ELASTICSEARCH_DIAL_TIMEOUT = "5s"
+
+# Maximum delay between two attempts to initialise the logical indices of the models
+# when Elasticsearch is reachable but their initialisation fails
+# Default value: "2m"
+ELASTICSEARCH_INIT_RETRY_MAX_BACKOFF = "2m"
+
 # Specify the postgresql host name
 # Default value: "localhost"
 POSTGRESQL_HOSTNAME = "localhost"

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/myrteametrics/myrtea-engine-api/v5/internal/esstatus"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/config/esconfig"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/fact"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/reader"
@@ -131,6 +132,15 @@ func (export StreamedExport) StreamedExportFactHitsFull(ctx context.Context, f e
 func (export StreamedExport) ProcessStreamedExport(ctx context.Context, searchRequest *search.Request, params ElasticParams) error {
 	cli := elasticsearch.C() // defaults to singleton instance
 
+	// The requests on the default cluster are interrupted if it becomes unavailable meanwhile
+	// (the other clusters are not monitored)
+	esCtx := context.Background()
+	if params.Client == "" {
+		var cancel context.CancelFunc
+		esCtx, cancel = esstatus.M().Context(esCtx)
+		defer cancel()
+	}
+
 	if params.Client != "" {
 		config, b, err := esconfig.R().GetByNameForAuth(params.Client) // Use ForAuth to get cleartext password
 		if err != nil {
@@ -181,8 +191,9 @@ func (export StreamedExport) ProcessStreamedExport(ctx context.Context, searchRe
 	// (Cleanup: the error check right after OpenPointInTime used to be duplicated, it is now done only once)
 	pit, err := cli.OpenPointInTime(params.Indices).
 		IgnoreUnavailable(params.IgnoreUnavailable).
-		KeepAlive("5m").Do(context.Background())
+		KeepAlive("5m").Do(esCtx)
 	if err != nil {
+		err = esstatus.Unavailable(esCtx, err)
 		zap.L().Error("OpenPointInTime failed", zap.Error(err))
 		return formatElasticError(err)
 	}
@@ -229,8 +240,9 @@ func (export StreamedExport) ProcessStreamedExport(ctx context.Context, searchRe
 			customSearchRequest = customSearchRequest.AllowNoIndices(params.AllowNoIndices == "true")
 		}
 
-		response, err := customSearchRequest.Do(context.Background())
+		response, err := customSearchRequest.Do(esCtx)
 		if err != nil {
+			err = esstatus.Unavailable(esCtx, err)
 			zap.L().Error("ES Search failed", zap.Error(err))
 			return formatElasticError(err)
 		}
@@ -296,9 +308,14 @@ func ExportFactHitsFull(f engine.Fact) ([]reader.Hit, error) {
 	indices := fact.FindIndices(f, ti, false)
 	indicesStr := strings.Join(indices, ",")
 
+	// the requests are interrupted if Elasticsearch becomes unavailable meanwhile
+	esCtx, cancel := esstatus.M().Context(context.Background())
+	defer cancel()
+
 	// handle pit creation
-	pit, err := elasticsearch.C().OpenPointInTime(indicesStr).KeepAlive("1m").Do(context.Background())
+	pit, err := elasticsearch.C().OpenPointInTime(indicesStr).KeepAlive("1m").Do(esCtx)
 	if err != nil {
+		err = esstatus.Unavailable(esCtx, err)
 		zap.L().Error("OpenPointInTime failed", zap.Error(err))
 		return nil, err
 	}
@@ -316,8 +333,9 @@ func ExportFactHitsFull(f engine.Fact) ([]reader.Hit, error) {
 			//Index(indicesStr).
 			Request(searchRequest).
 			Size(10000).
-			Do(context.Background())
+			Do(esCtx)
 		if err != nil {
+			err = esstatus.Unavailable(esCtx, err)
 			zap.L().Error("ES Search failed", zap.Error(err))
 			// TODO: maybe close PIT (defer close function?)
 			return nil, err
@@ -365,6 +383,7 @@ func ExportFactHits(ti time.Time, f engine.Fact, placeholders map[string]interfa
 	widgetData, err := fact.ExecuteFact(ti, f, 0, 0, placeholders, nhit, offset, false)
 	if err != nil {
 		zap.L().Error("ExecuteFact", zap.Error(err))
+		return nil, err
 	}
 
 	return widgetData.Hits, nil

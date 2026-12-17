@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/myrteametrics/myrtea-engine-api/v5/internal/esstatus"
 	"github.com/myrteametrics/myrtea-sdk/v5/elasticsearch"
 
 	"github.com/elastic/go-elasticsearch/v8/typedapi/indices/rollover"
@@ -174,6 +175,7 @@ func (logicalIndex *LogicalIndexCron) putTemplate(name string, indexPattern stri
 	response, err := elasticsearch.C().Indices.PutIndexTemplate(name).Request(req).Do(ctx)
 	if err != nil {
 		zap.L().Error("PutIndexTemplate", zap.Error(err))
+		return
 	}
 	if !response.Acknowledged {
 		zap.L().Error("PutIndexTemplate failed")
@@ -229,6 +231,11 @@ func (logicalIndex *LogicalIndexCron) FindIndices(t time.Time, depthDays int64) 
 }
 
 func (logicalIndex *LogicalIndexCron) rollover() {
+	if !esstatus.M().Available() {
+		zap.L().Info("Skipping the rollover of the logical index because Elasticsearch is unavailable",
+			zap.String("logicalIndex", logicalIndex.Name))
+		return
+	}
 	ctx := context.Background()
 
 	// Using rollover API to manage alias swap and indices names
