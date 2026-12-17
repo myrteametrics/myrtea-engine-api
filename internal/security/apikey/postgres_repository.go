@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
@@ -168,11 +167,10 @@ func (r *PostgresRepository) Validate(keyValue string) (APIKey, bool, error) {
 		return APIKey{}, false, errors.New("invalid API key format")
 	}
 
-	parts := strings.Split(keyValue, "_")
-	if len(parts) < 2 {
-		return APIKey{}, false, errors.New("invalid API key format: missing prefix separator")
+	keyPrefix, err := ExtractKeyPrefix(keyValue)
+	if err != nil {
+		return APIKey{}, false, err
 	}
-	keyPrefix := parts[0]
 
 	rows, err := r.newStatement().
 		Select(fields...).

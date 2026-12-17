@@ -211,19 +211,26 @@ func ReceiveAndPersistFacts(aggregates []ExternalAggregate) (map[string]history.
 			continue
 		}
 
-		si, found, err := situation.R().GetTemplateInstance(agg.SituationInstanceID)
-		if err != nil {
-			zap.L().Error("ReceiveAndPersistFacts situationInstance get error, skipping aggregate", zap.Error(err), zap.Int64("situationId", agg.SituationID), zap.Int64("situationInstanceId", agg.SituationInstanceID), zap.Int64("factId", agg.FactID))
-			continue
-		}
-		if !found {
-			zap.L().Error("ReceiveAndPersistFacts situationInstance not found, skipping aggregate", zap.Int64("situationId", agg.SituationID), zap.Int64("situationInstanceId", agg.SituationInstanceID), zap.Int64("factId", agg.FactID))
-			continue
-		}
+		// A situation instance only exists for template situations: a standard situation is identified by instance ID 0
+		situationInstanceID := int64(0)
+		if s.IsTemplate {
+			si, found, err := situation.R().GetTemplateInstance(agg.SituationInstanceID)
+			if err != nil {
+				zap.L().Error("ReceiveAndPersistFacts situationInstance get error, skipping aggregate", zap.Error(err), zap.Int64("situationId", agg.SituationID), zap.Int64("situationInstanceId", agg.SituationInstanceID), zap.Int64("factId", agg.FactID))
+				continue
+			}
+			if !found {
+				zap.L().Error("ReceiveAndPersistFacts situationInstance not found, skipping aggregate", zap.Int64("situationId", agg.SituationID), zap.Int64("situationInstanceId", agg.SituationInstanceID), zap.Int64("factId", agg.FactID))
+				continue
+			}
 
-		if s.ID != si.SituationID {
-			zap.L().Warn("invalid s.ID != si.SituationID")
-			continue
+			if s.ID != si.SituationID {
+				zap.L().Warn("invalid s.ID != si.SituationID")
+				continue
+			}
+			situationInstanceID = si.ID
+		} else if agg.SituationInstanceID != 0 {
+			zap.L().Warn("ReceiveAndPersistFacts situationInstanceId ignored, the situation is not a template", zap.Int64("situationId", agg.SituationID), zap.Int64("situationInstanceId", agg.SituationInstanceID), zap.Int64("factId", agg.FactID))
 		}
 
 		factSituationsHistory, err := GetEnabledSituations(f, t)
@@ -262,7 +269,7 @@ func ReceiveAndPersistFacts(aggregates []ExternalAggregate) (map[string]history.
 			}
 
 			for _, sh := range factSituationsHistory {
-				if sh.SituationID != s.ID || sh.SituationInstanceID != si.ID {
+				if sh.SituationID != s.ID || sh.SituationInstanceID != situationInstanceID {
 					continue
 				}
 				key := fmt.Sprintf("%d-%d", sh.SituationID, sh.SituationInstanceID)
@@ -286,7 +293,7 @@ func ReceiveAndPersistFacts(aggregates []ExternalAggregate) (map[string]history.
 		} else {
 			// zap.L().Sugar().Info("fact IS a template")
 			for _, sh := range factSituationsHistory {
-				if sh.SituationID != s.ID || sh.SituationInstanceID != si.ID {
+				if sh.SituationID != s.ID || sh.SituationInstanceID != situationInstanceID {
 					// zap.L().Sugar().Info(sh.SituationID, s.ID, sh.SituationInstanceID, si.ID)
 					continue
 				}
