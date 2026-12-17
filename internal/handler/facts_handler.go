@@ -39,6 +39,7 @@ var errTooManyExecutions = errors.New("too many fact executions in progress")
 // and an optional limit of concurrent executions. Both are local to the instance.
 type FactExecuteHandler struct {
 	cache      *ttlcache.Cache // nil when the cache is disabled
+	ttl        time.Duration   // lifetime of a cached result, and width of the time buckets of the cache keys
 	maxHits    int             // results with more hits are not cached
 	maxBytes   int             // results larger than this once encoded in JSON are not cached, 0 disables the limit
 	maxEntries int             // the SDK cache has no size limit of its own
@@ -71,6 +72,7 @@ func NewFactExecuteHandler(ttl time.Duration, maxHits int, maxBytes int, maxEntr
 	h := &FactExecuteHandler{execute: fact.ExecuteFact, maxHits: maxHits, maxBytes: max(maxBytes, 0),
 		maxEntries: maxEntries, maxConcurrent: int64(max(maxConcurrent, 0))}
 	if ttl > 0 {
+		h.ttl = ttl
 		h.cache = ttlcache.NewCache(ttl)
 		zap.L().Info("Fact execute cache enabled",
 			zap.Duration("ttl", ttl), zap.Int("maxHits", maxHits), zap.Int("maxBytes", h.maxBytes),
@@ -662,7 +664,7 @@ func (h *FactExecuteHandler) executeCached(ti time.Time, f engine.Fact, paramete
 	}
 
 	// The key must be built before the execution, which may modify the fact
-	key, err := factExecuteCacheKey(f, parameters, nhit, offset, debug)
+	key, err := factExecuteCacheKey(ti.Truncate(h.ttl), f, parameters, nhit, offset, debug)
 	if err != nil {
 		zap.L().Warn("Cannot build fact cache key, executing without cache", zap.Int64("factid", f.ID), zap.Error(err))
 		return uncached()
@@ -767,11 +769,13 @@ func (h *FactExecuteHandler) lookup(key string) (*reader.WidgetData, bool) {
 	return data, ok
 }
 
-// factExecuteCacheKey hashes everything the result depends on, except the execution time:
-// staleness is bounded by the ttl. The fact definition is part of the key, so that an update
-// of the fact is applied immediately.
-func factExecuteCacheKey(f engine.Fact, parameters map[string]interface{}, nhit int, offset int, debug bool) (string, error) {
-	raw, err := json.Marshal([]interface{}{f, parameters, nhit, offset, debug})
+// factExecuteCacheKey hashes everything the result depends on. The execution time, which sets
+// the relative date ranges and the indices, is replaced by the start of its time bucket: a cached
+// result is only served to requests of the same bucket, so it is never reused across a bucket
+// boundary (e.g. a day or an hour when the ttl divides it), and staleness stays bounded by the ttl.
+// The fact definition is part of the key, so that an update of the fact is applied immediately.
+func factExecuteCacheKey(bucket time.Time, f engine.Fact, parameters map[string]interface{}, nhit int, offset int, debug bool) (string, error) {
+	raw, err := json.Marshal([]interface{}{bucket.UTC(), f, parameters, nhit, offset, debug})
 	if err != nil {
 		return "", err
 	}

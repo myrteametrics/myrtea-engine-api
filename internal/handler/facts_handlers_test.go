@@ -257,6 +257,9 @@ const (
 	testCacheMaxBytes = 1000
 )
 
+// A fixed execution time, so that the requests of a test are in the same time bucket of the cache keys
+var testExecutionTime = time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+
 func newTestFactExecuteHandler(ttl time.Duration, calls *atomic.Int32, result func() (*reader.WidgetData, error)) *FactExecuteHandler {
 	h := NewFactExecuteHandler(ttl, testCacheMaxHits, testCacheMaxBytes, 10, 0)
 	h.execute = func(time.Time, engine.Fact, int64, int64, map[string]interface{}, int, int, bool) (*reader.WidgetData, error) {
@@ -273,7 +276,7 @@ func emptyResult() (*reader.WidgetData, error) {
 func executeTwice(t *testing.T, h *FactExecuteHandler) {
 	t.Helper()
 	for i := 0; i < 2; i++ {
-		_, _ = h.executeCached(time.Now(), engine.Fact{ID: 1}, map[string]interface{}{"site": "a"}, 10, 0, true)
+		_, _ = h.executeCached(testExecutionTime, engine.Fact{ID: 1}, map[string]interface{}{"site": "a"}, 10, 0, true)
 	}
 }
 
@@ -316,19 +319,27 @@ func TestFactExecuteCacheCalls(t *testing.T) {
 func TestFactExecuteCacheKey(t *testing.T) {
 	f := engine.Fact{ID: 1, Name: "fact"}
 	params := map[string]interface{}{"site": "a"}
-	key := func(f engine.Fact, p map[string]interface{}, nhit, offset int, debug bool) string {
-		k, err := factExecuteCacheKey(f, p, nhit, offset, debug)
+	bucket := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	keyAt := func(bucket time.Time, f engine.Fact, p map[string]interface{}, nhit, offset int, debug bool) string {
+		k, err := factExecuteCacheKey(bucket, f, p, nhit, offset, debug)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return k
+	}
+	key := func(f engine.Fact, p map[string]interface{}, nhit, offset int, debug bool) string {
+		return keyAt(bucket, f, p, nhit, offset, debug)
 	}
 	reference := key(f, params, 10, 0, true)
 
 	if key(f, map[string]interface{}{"site": "a"}, 10, 0, true) != reference {
 		t.Error("identical inputs must have the same key")
 	}
+	if keyAt(bucket.In(time.FixedZone("CET", 3600)), f, params, 10, 0, true) != reference {
+		t.Error("the same bucket in another time zone must have the same key")
+	}
 	for name, other := range map[string]string{
+		"time bucket":     keyAt(bucket.Add(time.Minute), f, params, 10, 0, true),
 		"fact definition": key(engine.Fact{ID: 1, Name: "updated"}, params, 10, 0, true),
 		"parameters":      key(f, map[string]interface{}{"site": "b"}, 10, 0, true),
 		"nhit":            key(f, params, 11, 0, true),
@@ -347,7 +358,7 @@ func TestFactExecuteCacheMaxEntries(t *testing.T) {
 	h.maxEntries = 1
 
 	for _, id := range []int64{1, 2, 1, 2} {
-		_, _ = h.executeCached(time.Now(), engine.Fact{ID: id}, nil, 10, 0, true)
+		_, _ = h.executeCached(testExecutionTime, engine.Fact{ID: id}, nil, 10, 0, true)
 	}
 
 	// Only the first result fits in the cache: fact 2 is executed twice
@@ -366,7 +377,7 @@ func TestFactExecuteCacheStats(t *testing.T) {
 
 	// miss, hit, hit, then a miss which does not fit in the cache
 	for _, id := range []int64{1, 1, 1, 2} {
-		_, _ = h.executeCached(time.Now(), engine.Fact{ID: id}, nil, 10, 0, true)
+		_, _ = h.executeCached(testExecutionTime, engine.Fact{ID: id}, nil, 10, 0, true)
 	}
 	h.logCacheStats()
 	h.logCacheStats() // the counters are reset: nothing more to log
@@ -398,7 +409,7 @@ func TestFactExecuteMaxConcurrent(t *testing.T) {
 			})
 			h.maxConcurrent = 1
 			execute := func(id int64) error {
-				_, err := h.executeCached(time.Now(), engine.Fact{ID: id}, nil, 10, 0, true)
+				_, err := h.executeCached(testExecutionTime, engine.Fact{ID: id}, nil, 10, 0, true)
 				return err
 			}
 
@@ -454,7 +465,7 @@ func TestFactExecuteCacheConcurrentCalls(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			data, err := h.executeCached(time.Now(), engine.Fact{ID: 1}, nil, 10, 0, true)
+			data, err := h.executeCached(testExecutionTime, engine.Fact{ID: 1}, nil, 10, 0, true)
 			if err != nil || data == nil {
 				t.Errorf("unexpected result %v, %v", data, err)
 			}
@@ -481,7 +492,8 @@ func TestExecuteFactOrGetHitsCachePermission(t *testing.T) {
 	}
 
 	var calls atomic.Int32
-	h := newTestFactExecuteHandler(time.Minute, &calls, emptyResult)
+	// The handler executes at the current time: a long ttl keeps both requests in the same time bucket
+	h := newTestFactExecuteHandler(24*time.Hour, &calls, emptyResult)
 	body := `{"factId":` + strconv.FormatInt(id, 10) + `}`
 	allowed := users.UserWithPermissions{Permissions: []permissions.Permission{
 		permissions.New(permissions.TypeFact, "*", permissions.ActionGet)}}
@@ -533,7 +545,7 @@ func TestFactExecuteMaxConcurrentRejectedDoNotOccupySlots(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for j := 0; j < 20; j++ {
-				_, _ = h.executeCached(time.Now(), engine.Fact{ID: 1}, nil, 10, 0, true)
+				_, _ = h.executeCached(testExecutionTime, engine.Fact{ID: 1}, nil, 10, 0, true)
 			}
 		}()
 	}
@@ -551,8 +563,8 @@ func TestFactExecuteSharedRejectionRetried(t *testing.T) {
 	var calls atomic.Int32
 	h := newTestFactExecuteHandler(time.Minute, &calls, emptyResult)
 	h.maxConcurrent = 1
-	ti := time.Now()
-	key, err := factExecuteCacheKey(engine.Fact{ID: 1}, nil, 10, 0, true)
+	ti := testExecutionTime
+	key, err := factExecuteCacheKey(ti.Truncate(h.ttl), engine.Fact{ID: 1}, nil, 10, 0, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -586,5 +598,25 @@ func TestFactExecuteSharedRejectionRetried(t *testing.T) {
 	}
 	if got := calls.Load(); got != 1 {
 		t.Errorf("expected 1 execution, got %d", got)
+	}
+}
+
+// A cached result is only served to requests of the same time bucket
+func TestFactExecuteCacheTimeBucket(t *testing.T) {
+	var calls atomic.Int32
+	h := newTestFactExecuteHandler(10*time.Minute, &calls, emptyResult)
+	execute := func(ti time.Time) {
+		_, _ = h.executeCached(ti, engine.Fact{ID: 1}, nil, 10, 0, true)
+	}
+
+	start := time.Date(2026, 1, 1, 23, 50, 0, 0, time.UTC)
+	execute(start)
+	execute(start.Add(9 * time.Minute)) // same bucket
+	if got := calls.Load(); got != 1 {
+		t.Errorf("expected 1 execution in the same bucket, got %d", got)
+	}
+	execute(start.Add(10 * time.Minute)) // next bucket, on the next day
+	if got := calls.Load(); got != 2 {
+		t.Errorf("expected 2 executions across buckets, got %d", got)
 	}
 }
