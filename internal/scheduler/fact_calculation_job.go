@@ -229,6 +229,8 @@ func ReceiveAndPersistFacts(aggregates []ExternalAggregate) (map[string]history.
 				continue
 			}
 			situationInstanceID = si.ID
+		} else if agg.SituationInstanceID != 0 {
+			zap.L().Warn("ReceiveAndPersistFacts situationInstanceId ignored, the situation is not a template", zap.Int64("situationId", agg.SituationID), zap.Int64("situationInstanceId", agg.SituationInstanceID), zap.Int64("factId", agg.FactID))
 		}
 
 		factSituationsHistory, err := GetEnabledSituations(f, t)
