@@ -252,10 +252,13 @@ func TestBuildFactESQueryNoPermission(t *testing.T) {
 	}
 }
 
-const testCacheMaxHits = 2
+const (
+	testCacheMaxHits  = 2
+	testCacheMaxBytes = 1000
+)
 
 func newTestFactExecuteHandler(ttl time.Duration, calls *atomic.Int32, result func() (*reader.WidgetData, error)) *FactExecuteHandler {
-	h := NewFactExecuteHandler(ttl, testCacheMaxHits, 10, 0)
+	h := NewFactExecuteHandler(ttl, testCacheMaxHits, testCacheMaxBytes, 10, 0)
 	h.execute = func(time.Time, engine.Fact, int64, int64, map[string]interface{}, int, int, bool) (*reader.WidgetData, error) {
 		calls.Add(1)
 		return result()
@@ -279,6 +282,14 @@ func TestFactExecuteCacheCalls(t *testing.T) {
 		return &reader.WidgetData{Hits: make([]reader.Hit, testCacheMaxHits+1)}, nil
 	}
 	failure := func() (*reader.WidgetData, error) { return nil, errors.New("elasticsearch down") }
+	// No hit, but many aggregation buckets
+	largeAggregates := func() (*reader.WidgetData, error) {
+		buckets := make([]*reader.Item, 100)
+		for i := range buckets {
+			buckets[i] = &reader.Item{Key: strconv.Itoa(i)}
+		}
+		return &reader.WidgetData{Hits: []reader.Hit{}, Aggregates: &reader.Item{Buckets: map[string][]*reader.Item{"by": buckets}}}, nil
+	}
 
 	cases := map[string]struct {
 		ttl    time.Duration
@@ -289,6 +300,7 @@ func TestFactExecuteCacheCalls(t *testing.T) {
 		"disabled cache":                       {0, emptyResult, 2},
 		"errors are not cached":                {time.Minute, failure, 2},
 		"large results are not cached":         {time.Minute, tooLarge, 2},
+		"large aggregations are not cached":    {time.Minute, largeAggregates, 2},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -366,7 +378,7 @@ func TestFactExecuteCacheStats(t *testing.T) {
 	fields := entries[0].ContextMap()
 	for name, expected := range map[string]int64{
 		"requests": 4, "hits": 2, "shared": 0, "misses": 2, "savedPercent": 50,
-		"notStoredCacheFull": 1, "notStoredTooManyHits": 0, "entries": 1, "maxEntries": 1,
+		"notStoredCacheFull": 1, "notStoredTooManyHits": 0, "notStoredTooBig": 0, "entries": 1, "maxEntries": 1,
 	} {
 		if fields[name] != expected {
 			t.Errorf("%s: expected %d, got %v", name, expected, fields[name])
@@ -492,7 +504,7 @@ func TestExecuteFactOrGetHitsCachePermission(t *testing.T) {
 
 // A rejected request must not occupy a slot, even transiently
 func TestFactExecuteMaxConcurrentRejectedDoNotOccupySlots(t *testing.T) {
-	h := NewFactExecuteHandler(0, testCacheMaxHits, 10, 2)
+	h := NewFactExecuteHandler(0, testCacheMaxHits, testCacheMaxBytes, 10, 2)
 	for i := 0; i < 2; i++ {
 		if _, ok := h.acquire(); !ok {
 			t.Fatalf("slot %d must be available", i)
@@ -506,7 +518,7 @@ func TestFactExecuteMaxConcurrentRejectedDoNotOccupySlots(t *testing.T) {
 	}
 
 	// Under contention, executions never see more running executions than the limit
-	h = NewFactExecuteHandler(0, testCacheMaxHits, 10, 2)
+	h = NewFactExecuteHandler(0, testCacheMaxHits, testCacheMaxBytes, 10, 2)
 	var observed atomic.Int64
 	h.execute = func(time.Time, engine.Fact, int64, int64, map[string]interface{}, int, int, bool) (*reader.WidgetData, error) {
 		if running := h.running.Load(); running > observed.Load() {

@@ -39,7 +39,8 @@ var errTooManyExecutions = errors.New("too many fact executions in progress")
 // and an optional limit of concurrent executions. Both are local to the instance.
 type FactExecuteHandler struct {
 	cache      *ttlcache.Cache // nil when the cache is disabled
-	maxHits    int             // larger results are not cached
+	maxHits    int             // results with more hits are not cached
+	maxBytes   int             // results larger than this once encoded in JSON are not cached, 0 disables the limit
 	maxEntries int             // the SDK cache has no size limit of its own
 	group      singleflight.Group
 	execute    executeFactFunc
@@ -57,21 +58,23 @@ type factExecuteCacheStats struct {
 	misses           atomic.Int64 // executed on Elasticsearch
 	notStoredFull    atomic.Int64 // misses not cached because the cache was full
 	notStoredTooMany atomic.Int64 // misses not cached because they had more than maxHits hits
+	notStoredTooBig  atomic.Int64 // misses not cached because they were larger than maxBytes
 	rejected         atomic.Int64 // rejected because too many executions were in progress
 }
 
 const factExecuteCacheStatsPeriod = time.Minute
 
 // NewFactExecuteHandler returns a new FactExecuteHandler. A zero or negative ttl disables the cache.
-// maxHits and maxEntries bound the memory used by the cache.
-// A zero or negative maxConcurrent disables the limit of concurrent executions.
-func NewFactExecuteHandler(ttl time.Duration, maxHits int, maxEntries int, maxConcurrent int) *FactExecuteHandler {
-	h := &FactExecuteHandler{execute: fact.ExecuteFact, maxHits: maxHits, maxEntries: maxEntries,
-		maxConcurrent: int64(max(maxConcurrent, 0))}
+// maxHits, maxBytes and maxEntries bound the memory used by the cache. A zero or negative maxBytes
+// disables the size limit. A zero or negative maxConcurrent disables the limit of concurrent executions.
+func NewFactExecuteHandler(ttl time.Duration, maxHits int, maxBytes int, maxEntries int, maxConcurrent int) *FactExecuteHandler {
+	h := &FactExecuteHandler{execute: fact.ExecuteFact, maxHits: maxHits, maxBytes: max(maxBytes, 0),
+		maxEntries: maxEntries, maxConcurrent: int64(max(maxConcurrent, 0))}
 	if ttl > 0 {
 		h.cache = ttlcache.NewCache(ttl)
 		zap.L().Info("Fact execute cache enabled",
-			zap.Duration("ttl", ttl), zap.Int("maxHits", maxHits), zap.Int("maxEntries", maxEntries),
+			zap.Duration("ttl", ttl), zap.Int("maxHits", maxHits), zap.Int("maxBytes", h.maxBytes),
+			zap.Int("maxEntries", maxEntries),
 			zap.Int64("maxConcurrent", h.maxConcurrent))
 	} else {
 		zap.L().Info("Fact execute cache disabled", zap.Int64("maxConcurrent", h.maxConcurrent))
@@ -87,7 +90,7 @@ func NewFactExecuteHandler(ttl time.Duration, maxHits int, maxEntries int, maxCo
 // logCacheStats logs and resets the cache counters. Nothing is logged without any request.
 func (h *FactExecuteHandler) logCacheStats() {
 	hits, shared, misses := h.stats.hits.Swap(0), h.stats.shared.Swap(0), h.stats.misses.Swap(0)
-	full, tooMany := h.stats.notStoredFull.Swap(0), h.stats.notStoredTooMany.Swap(0)
+	full, tooMany, tooBig := h.stats.notStoredFull.Swap(0), h.stats.notStoredTooMany.Swap(0), h.stats.notStoredTooBig.Swap(0)
 	rejected, peak := h.stats.rejected.Swap(0), h.peakRunning.Swap(0)
 	requests := hits + shared + misses + rejected
 	if requests == 0 {
@@ -106,6 +109,7 @@ func (h *FactExecuteHandler) logCacheStats() {
 		zap.Int64("savedPercent", 100*(hits+shared)/requests),
 		zap.Int64("notStoredCacheFull", full),
 		zap.Int64("notStoredTooManyHits", tooMany),
+		zap.Int64("notStoredTooBig", tooBig),
 		zap.Int("entries", entries),
 		zap.Int("maxEntries", h.maxEntries),
 		zap.Int64("rejected", rejected),
@@ -733,11 +737,23 @@ func (h *FactExecuteHandler) store(key string, data *reader.WidgetData) {
 	switch {
 	case len(data.Hits) > h.maxHits:
 		h.stats.notStoredTooMany.Add(1)
+	case h.tooBig(data):
+		h.stats.notStoredTooBig.Add(1)
 	case h.cache.Count() >= h.maxEntries:
 		h.stats.notStoredFull.Add(1)
 	default:
 		h.cache.Set(key, data)
 	}
+}
+
+// tooBig reports whether a result is larger than maxBytes once encoded in JSON, which is an estimate
+// of its size in memory. Unlike the number of hits, it also covers the aggregations and their buckets.
+func (h *FactExecuteHandler) tooBig(data *reader.WidgetData) bool {
+	if h.maxBytes <= 0 {
+		return false
+	}
+	raw, err := json.Marshal(data)
+	return err != nil || len(raw) > h.maxBytes
 }
 
 func (h *FactExecuteHandler) lookup(key string) (*reader.WidgetData, bool) {
