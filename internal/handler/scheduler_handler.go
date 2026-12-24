@@ -52,6 +52,7 @@ func StartScheduler(w http.ResponseWriter, r *http.Request) {
 //	@Security		ApiKeyAuth
 //	@Success		200	"Status OK"
 //	@Failure		400	{object}	httputil.APIError	"Bad Request"
+//	@Failure		503	{object}	httputil.APIError	"Elasticsearch unavailable (code 4001)"
 //	@Router			/engine/scheduler/trigger [post]
 func TriggerJobSchedule(w http.ResponseWriter, r *http.Request) {
 
@@ -72,6 +73,10 @@ func TriggerJobSchedule(w http.ResponseWriter, r *http.Request) {
 	if ok, err := newSchedule.IsValid(); !ok {
 		zap.L().Warn("Schedule is invalid", zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
+		return
+	}
+
+	if scheduler.RequiresElasticsearch(newSchedule.Job) && elasticsearchUnavailable(w, r) {
 		return
 	}
 

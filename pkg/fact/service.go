@@ -13,6 +13,7 @@ import (
 	"github.com/myrteametrics/myrtea-sdk/v5/elasticsearch"
 
 	"github.com/myrteametrics/myrtea-engine-api/v5/internal/coordinator"
+	"github.com/myrteametrics/myrtea-engine-api/v5/internal/esstatus"
 	"github.com/myrteametrics/myrtea-sdk/v5/engine"
 	"github.com/myrteametrics/myrtea-sdk/v5/index"
 	"github.com/spf13/viper"
@@ -42,12 +43,17 @@ func ExecuteFact(
 	indices := FindIndices(f, ti, update)
 	zap.L().Debug("search", zap.Strings("indices", indices), zap.Any("request", searchRequest))
 
+	// the request is interrupted if Elasticsearch becomes unavailable meanwhile
+	ctx, cancel := esstatus.M().Context(context.Background())
+	defer cancel()
+
 	if canUseElasticsearchCountAPI(f) {
 		response, err := elasticsearch.C().Count().
 			Index(strings.Join(indices, ",")).
 			Query(searchRequest.Query).
-			Do(context.Background())
+			Do(ctx)
 		if err != nil {
+			err = esstatus.Unavailable(ctx, err)
 			zap.L().Error("ES Count failed", zap.Error(err))
 			return nil, err
 		}
@@ -65,8 +71,9 @@ func ExecuteFact(
 		Request(searchRequest).
 		From(offset).
 		Size(nhit).
-		Do(context.Background())
+		Do(ctx)
 	if err != nil {
+		err = esstatus.Unavailable(ctx, err)
 		zap.L().Error("ES Search failed", zap.Error(err))
 		return nil, err
 	}
@@ -125,12 +132,17 @@ func ExecuteFactDeleteQuery(ti time.Time, f engine.Fact) (*deletebyquery.Respons
 		zap.Strings("indices", indices),
 		zap.Any("request", searchRequest))
 
+	// the request is interrupted if Elasticsearch becomes unavailable meanwhile
+	ctx, cancel := esstatus.M().Context(context.Background())
+	defer cancel()
+
 	response, err := elasticsearch.C().DeleteByQuery(strings.Join(indices, ",")).
 		Query(searchRequest.Query).
 		Conflicts(conflicts.Proceed). // Ignore les conflits (insertion/suppression)
-		Do(context.Background())
+		Do(ctx)
 
 	if err != nil {
+		err = esstatus.Unavailable(ctx, err)
 		zap.L().Error("ES DeleteByQuery execution failed", zap.Error(err))
 		return nil, fmt.Errorf("failed to execute DeleteByQuery: %w", err)
 	}

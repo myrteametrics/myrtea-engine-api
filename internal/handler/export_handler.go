@@ -70,6 +70,7 @@ type CustomExportRequest struct {
 //	@Param			request	body		handler.ExportRequest	true	"request (json)"
 //	@Success		200		{file}		result					file
 //	@Failure		500		{object}	httputil.APIError		"internal server error"
+//	@Failure		503	{object}	httputil.APIError	"Elasticsearch unavailable (code 4001)"
 //	@Router			/engine/facts/streamedexport [post]
 func ExportFactStreamed(w http.ResponseWriter, r *http.Request) {
 	userCtx, _ := GetUserFromContext(r)
@@ -343,6 +344,7 @@ func (e *ExportHandler) DeleteExport(w http.ResponseWriter, r *http.Request) {
 //	@Failure		409		{object}	export.WrapperItem		"Status Conflict: user already exists in export queue"
 //	@Failure		429		{object}	httputil.APIError		"Status Too Many Requests: export queue is full"
 //	@Failure		500		{object}	httputil.APIError		"internal server error"
+//	@Failure		503	{object}	httputil.APIError	"Elasticsearch unavailable (code 4001)"
 //	@Router			/engine/exports/fact [post]
 func (e *ExportHandler) ExportFact(w http.ResponseWriter, r *http.Request) {
 	userCtx, _ := GetUserFromContext(r)
@@ -432,6 +434,7 @@ func (e *ExportHandler) handleAddToQueueResponse(w http.ResponseWriter, r *http.
 //	@Failure		409		{object}	export.WrapperItem		"Status Conflict: user already exists in export queue"
 //	@Failure		429		{object}	httputil.APIError		"Status Too Many Requests: export queue is full"
 //	@Failure		500		{object}	httputil.APIError		"internal server error"
+//	@Failure		503	{object}	httputil.APIError	"Elasticsearch unavailable (code 4001)"
 //	@Router			/engine/exports/custom [post]
 func (e *ExportHandler) ExportCustom(w http.ResponseWriter, r *http.Request) {
 	userCtx, _ := GetUserFromContext(r)
@@ -490,6 +493,10 @@ func (e *ExportHandler) ExportCustom(w http.ResponseWriter, r *http.Request) {
 	}
 	if !elastic.ExportActivated {
 		httputil.Error(w, r, httputil.ErrAPIElasticExportDisabled, nil)
+		return
+	}
+	// an export on the default cluster cannot work while it is unavailable (another cluster is not monitored)
+	if elastic.Default && elasticsearchUnavailable(w, r) {
 		return
 	}
 
