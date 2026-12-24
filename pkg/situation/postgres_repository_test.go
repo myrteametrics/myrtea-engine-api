@@ -1,6 +1,7 @@
 package situation
 
 import (
+	"errors"
 	"fmt"
 	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/fact"
 	"testing"
@@ -472,4 +473,66 @@ func TestSetAndGetRules(t *testing.T) {
 		}
 	}
 
+}
+
+func TestPostgresUpdateTemplateWithInstances(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping postgresql test in short mode")
+	}
+	db := tests.DBClient(t)
+	defer dbDestroyRepo(db, t)
+	dbInitRepo(db, t)
+	tests.DBExec(db, tests.SituationTemplateInstancesTableV1, t, true)
+	defer tests.DBExec(db, tests.SituationTemplateInstancesDropTableV1, t, true)
+	r := NewPostgresRepository(db)
+
+	id, err := r.Create(Situation{Name: "template", IsTemplate: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// inserted directly: the test table of the instances lacks the latest columns used by CreateTemplateInstance
+	insertInstance := func(name string) {
+		t.Helper()
+		if _, err := db.Exec(`INSERT INTO situation_template_instances_v1 (name, situation_id, last_modified) VALUES ($1, $2, now())`, name, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insertInstance("instance")
+
+	// a template with instances stays a template
+	if err := r.Update(id, Situation{Name: "standard", IsTemplate: false}); !errors.Is(err, ErrTemplateHasInstances) {
+		t.Fatalf("expected ErrTemplateHasInstances, got %v", err)
+	}
+	s, _, err := r.Get(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.IsTemplate || s.Name != "template" {
+		t.Errorf("the refused update must not change the situation: %+v", s)
+	}
+
+	// other changes of a template with instances are allowed
+	if err := r.Update(id, Situation{Name: "renamed", IsTemplate: true}); err != nil {
+		t.Fatalf("updating a template which stays a template: %v", err)
+	}
+
+	// without instances, a template can become a standard situation, and the other way round
+	if _, err := db.Exec(`DELETE FROM situation_template_instances_v1 WHERE situation_id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Update(id, Situation{Name: "standard", IsTemplate: false}); err != nil {
+		t.Fatalf("a template without instances must become a standard situation: %v", err)
+	}
+	if err := r.Update(id, Situation{Name: "template again", IsTemplate: true}); err != nil {
+		t.Fatalf("a standard situation must become a template: %v", err)
+	}
+
+	// a standard situation with left over instances (changed before this check existed) can still be updated
+	if err := r.Update(id, Situation{Name: "standard", IsTemplate: false}); err != nil {
+		t.Fatal(err)
+	}
+	insertInstance("left over")
+	if err := r.Update(id, Situation{Name: "standard renamed", IsTemplate: false}); err != nil {
+		t.Fatalf("a standard situation with left over instances must still be updatable: %v", err)
+	}
 }

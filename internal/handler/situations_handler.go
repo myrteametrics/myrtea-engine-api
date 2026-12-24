@@ -329,6 +329,11 @@ func PutSituation(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = situation2.R().Update(idSituation, newSituation)
+	if errors.Is(err, situation2.ErrTemplateHasInstances) {
+		zap.L().Warn("Situation is invalid", zap.Int64("situationID", idSituation), zap.Error(err))
+		httputil.Error(w, r, httputil.ErrAPIResourceInvalid, err)
+		return
+	}
 	if err != nil {
 		zap.L().Info("Error while updating the situation", zap.String("situation ID", id), zap.Error(err))
 		httputil.Error(w, r, httputil.ErrAPIDBUpdateFailed, err)
