@@ -55,13 +55,14 @@ type ItemAgg struct {
 }
 
 // EnrichWithTotalHits enrich an Item with a new key doc_count giving the total number of hits
+// A user-defined aggregation named doc_count takes precedence and is never overwritten
 func EnrichWithTotalHits(item *Item, totalHits int64) *Item {
-	itemAgg := &ItemAgg{}
-	itemAgg.Value = totalHits
 	if item.Aggs == nil {
 		item.Aggs = make(map[string]*ItemAgg)
 	}
-	item.Aggs["doc_count"] = itemAgg
+	if _, exists := item.Aggs["doc_count"]; !exists {
+		item.Aggs["doc_count"] = &ItemAgg{Value: totalHits}
+	}
 	return item
 }
 
@@ -83,7 +84,15 @@ func ParseAggs(item map[string]interface{}) *Item {
 			if itm.Aggs == nil {
 				itm.Aggs = make(map[string]*ItemAgg)
 			}
-			itm.Aggs["doc_count"] = &ItemAgg{_item}
+			// the doc_count of a bucket is a number, while a user-defined aggregation named doc_count
+			// is an object holding its value
+			value := _item
+			if agg, ok := _item.(map[string]interface{}); ok {
+				if v, ok := agg["value"]; ok {
+					value = v
+				}
+			}
+			itm.Aggs["doc_count"] = &ItemAgg{value}
 
 		default:
 			item := _item.(map[string]interface{})

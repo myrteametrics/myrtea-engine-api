@@ -180,3 +180,25 @@ func TestSituationReportingTask(t *testing.T) {
 		t.Log("2) executed")
 	}
 }
+
+func TestAttachmentSizeLimit(t *testing.T) {
+	cases := []struct {
+		name           string
+		maxTotal, used int64
+		wantLimit      int64
+		wantOK         bool
+	}{
+		{"no limit", 0, 100, 0, true},
+		{"first attachment", 1000, 0, 1000, true},
+		{"remaining budget", 1000, 300, 700, true},
+		{"budget used up", 1000, 1000, 0, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			limit, ok := attachmentSizeLimit(tc.maxTotal, tc.used)
+			if limit != tc.wantLimit || ok != tc.wantOK {
+				t.Errorf("attachmentSizeLimit(%d, %d) = (%d, %v), want (%d, %v)", tc.maxTotal, tc.used, limit, ok, tc.wantLimit, tc.wantOK)
+			}
+		})
+	}
+}
