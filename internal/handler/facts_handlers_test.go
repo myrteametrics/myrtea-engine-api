@@ -147,7 +147,7 @@ func TestPutFactInvalidBody(t *testing.T) {
 	initGlobalRepository()
 	user := users.UserWithPermissions{Permissions: []permissions.Permission{permissions.New(permissions.TypeFact, "1", permissions.ActionUpdate)}}
 	rr := tests.BuildTestHandler(t, "PUT", "/fact/1", `Not a json string`, "/fact/{id}", PutFact, user)
-	tests.CheckTestHandler(t, rr, http.StatusBadRequest, `{"requestID":"","status":400,"type":"ParsingError","code":1000,"message":"Failed to parse the JSON body provided in the request"}`+"\n")
+	tests.CheckTestHandler(t, rr, http.StatusBadRequest, `{"requestID":"","status":400,"type":"ParsingError","code":1000,"message":"Failed to parse the JSON body provided in the request","key":"request.invalid_json"}`+"\n")
 
 	facts, err := fact.R().GetAll()
 	if err != nil {

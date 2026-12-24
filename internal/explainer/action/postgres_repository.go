@@ -114,12 +114,12 @@ func (r *PostgresRepository) Update(tx *sqlx.Tx, id int64, action model.Action) 
 		res, err = r.conn.NamedExec(query, params)
 	}
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 
 	i, err := res.RowsAffected()
 	if err != nil {
-		return errors.New("error with the affected rows:" + err.Error())
+		return fmt.Errorf("error with the affected rows:%w", err)
 	}
 	if i != 1 {
 		return errors.New("no row inserted (or multiple row inserted) instead of 1 row")
@@ -142,7 +142,7 @@ func (r *PostgresRepository) Delete(tx *sqlx.Tx, id int64) error {
 		res, err = r.conn.NamedExec(query, params)
 	}
 	if err != nil {
-		return errors.New("couldn't query the database:" + err.Error())
+		return fmt.Errorf("couldn't query the database:%w", err)
 	}
 
 	i, err := res.RowsAffected()

@@ -2,9 +2,11 @@ package scheduler
 
 import (
 	"encoding/json"
-	"errors"
+	"fmt"
 	"strconv"
+	"unicode/utf8"
 
+	"github.com/myrteametrics/myrtea-engine-api/v5/pkg/utils/apierrors"
 	"github.com/robfig/cron/v3"
 	"go.uber.org/zap"
 )
@@ -33,28 +35,34 @@ type InternalSchedule struct {
 	Enabled  bool        `json:"enabled"`
 }
 
+// NameMaxLength is the maximum number of characters of a schedule name (varchar(100) in database)
+const NameMaxLength = 100
+
 // IsValid checks if an internal schedule definition is valid and has no missing mandatory fields
 func (schedule *InternalSchedule) IsValid() (bool, error) {
 	if schedule.Name == "" {
-		return false, errors.New("missing Name")
+		return false, apierrors.Missing("Name")
+	}
+	if utf8.RuneCountInString(schedule.Name) > NameMaxLength {
+		return false, apierrors.TooLong("name", NameMaxLength)
 	}
 	if schedule.CronExpr == "" {
-		return false, errors.New("missing CronExpr")
+		return false, apierrors.Missing("CronExpr")
 	}
 	if _, err := cronParser.Parse(schedule.CronExpr); err != nil {
-		return false, errors.New("invalid CronExpr" + err.Error())
+		return false, apierrors.Errorf(apierrors.KeyScheduleInvalidCron, apierrors.Params{"expression": schedule.CronExpr}, "invalid CronExpr%w", err)
 	}
 	if schedule.JobType == "" {
-		return false, errors.New("missing JobType")
+		return false, apierrors.Missing("JobType")
 	}
 	if _, ok := jobTypes[schedule.JobType]; !ok {
-		return false, errors.New("invalid JobType")
+		return false, apierrors.New(apierrors.KeyScheduleInvalidJobType, apierrors.Params{"jobType": schedule.JobType}, "invalid JobType")
 	}
 	if schedule.Job == nil {
-		return false, errors.New("missing Name")
+		return false, apierrors.Missing("Job")
 	}
 	if ok, err := schedule.Job.IsValid(); !ok {
-		return false, errors.New("job is invalid:" + err.Error())
+		return false, fmt.Errorf("job is invalid:%w", err)
 	}
 	return true, nil
 }
